@@ -5,8 +5,13 @@ import { revalidateHeader } from './hooks/revalidateHeader'
 
 export const Header: GlobalConfig = {
   slug: 'header',
+  label: 'Header Menu',
   access: {
     read: () => true,
+  },
+  admin: {
+    group: 'Website',
+    description: 'Links shown at the top of your website.',
   },
   fields: [
     {

@@ -13,7 +13,9 @@ export const Categories: CollectionConfig = {
     update: authenticated,
   },
   admin: {
+    group: 'Blog',
     useAsTitle: 'title',
+    description: 'Categories for blog posts (optional).',
   },
   fields: [
     {

@@ -108,17 +108,34 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
 
         gsap.set(gsap.utils.toArray('[data-caret]', section), { autoAlpha: 0 })
 
-        // Scatter the images into a mess; desktop spreads them left over the copy.
-        const w = section.clientWidth
-        const h = section.clientHeight
+        // Start as a scattered pile of photos in the middle (like photos on a table),
+        // then animate them into their final masonry slots.
+        const gridRect = grid.getBoundingClientRect()
+        const centerX = gridRect.width / 2
+        const centerY = gridRect.height / 2
+        const count = images.length || 1
 
-        images.forEach((el) => {
+        images.forEach((el, i) => {
+          const r = el.getBoundingClientRect()
+          const elCenterX = r.left - gridRect.left + r.width / 2
+          const elCenterY = r.top - gridRect.top + r.height / 2
+          const dx = centerX - elCenterX
+          const dy = centerY - elCenterY
+
+          // Spread photos around the center with visible gaps, like photos laid out on a table.
+          const angle = (i / count) * Math.PI * 2 - Math.PI / 2
+          const radiusX = Math.min(gridRect.width * 0.22, 320)
+          const radiusY = Math.min(gridRect.height * 0.2, 220)
+          const jitterX = gsap.utils.random(-35, 35)
+          const jitterY = gsap.utils.random(-28, 28)
+
           gsap.set(el, {
-            opacity: gsap.utils.random(0.35, 1),
-            rotation: gsap.utils.random(-28, 28),
-            scale: gsap.utils.random(0.55, 1.15),
-            x: gsap.utils.random(pinned ? -w * 0.55 : -w * 0.35, -w * 0.02),
-            y: gsap.utils.random(-h * 0.2, h * 0.2),
+            opacity: 1,
+            rotation: gsap.utils.random(-18, 18),
+            scale: gsap.utils.random(0.86, 0.98),
+            x: dx + Math.cos(angle) * radiusX + jitterX,
+            y: dy + Math.sin(angle) * radiusY + jitterY,
+            zIndex: i + 1,
           })
         })
 
@@ -137,18 +154,19 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
             },
         })
 
-        // Images fly from the mess into their slots on the right.
+        // Images start as a scattered pile in the middle, then settle into place.
         tl.to(
           images,
           {
-            duration: 1.5,
+            duration: 1.6,
             ease: 'power3.out',
             opacity: 1,
             rotation: 0,
             scale: 1,
-            stagger: 0.08,
+            stagger: { amount: 0.5, from: 'random' },
             x: 0,
             y: 0,
+            clearProps: 'zIndex',
           },
           0,
         )

@@ -1,6 +1,6 @@
 import type { GlobalAfterChangeHook } from 'payload'
 
-import { revalidateTag } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 
 export const revalidateSettings: GlobalAfterChangeHook = ({
   doc,
@@ -10,6 +10,9 @@ export const revalidateSettings: GlobalAfterChangeHook = ({
     payload.logger.info(`Revalidating settings`)
 
     revalidateTag('global_settings', 'max')
+    // Settings (site name, SEO title/description, favicon, social image) affect
+    // the whole site, so revalidate all frontend routes.
+    revalidatePath('/', 'layout')
   }
 
   return doc

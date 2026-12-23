@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { getServerSideURL } from './getURL'
 
 export type OpenGraphDefaults = {
   description?: string
@@ -13,15 +12,12 @@ export const mergeOpenGraph = (
   defaults?: OpenGraphDefaults,
 ): Metadata['openGraph'] => {
   const siteName = defaults?.siteName || 'Photography Portfolio'
+  const defaultImage = defaults?.imageUrl
 
   const base: Metadata['openGraph'] = {
     type: 'website',
     description: defaults?.description || '',
-    images: [
-      {
-        url: defaults?.imageUrl || `${getServerSideURL()}/website-template-OG.webp`,
-      },
-    ],
+    images: defaultImage ? [{ url: defaultImage }] : undefined,
     siteName,
     title: defaults?.title || siteName,
   }

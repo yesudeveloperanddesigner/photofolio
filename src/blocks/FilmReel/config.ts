@@ -62,7 +62,7 @@ export const FilmReel: Block = {
           type: 'text',
           admin: {
             description:
-              'External MP4 URL, used when no video is selected above (e.g. https://assets.mixkit.co/videos/5218/5218-720.mp4).',
+              'Optional: paste an MP4 video link. If you uploaded a video above, you can leave this empty.',
           },
           validate: validateVideoSource,
         },

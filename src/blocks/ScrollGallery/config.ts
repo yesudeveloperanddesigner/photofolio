@@ -6,34 +6,62 @@ export const ScrollGallery: Block = {
   slug: 'scrollGallery',
   interfaceName: 'ScrollGalleryBlock',
   labels: {
-    singular: 'Scroll Gallery',
-    plural: 'Scroll Galleries',
+    singular: 'Photo Gallery',
+    plural: 'Photo Galleries',
   },
   fields: [
     {
       name: 'eyebrow',
       type: 'text',
       defaultValue: 'Selected work',
+      admin: {
+        description: 'Small text above the heading (optional).',
+      },
     },
     {
       name: 'heading',
       type: 'text',
       admin: {
-        description: 'Optional large heading above the gallery.',
+        description: 'Main heading (optional).',
       },
     },
     {
       name: 'intro',
       type: 'textarea',
+      admin: {
+        description: 'Short intro text (optional).',
+      },
     },
     {
-      name: 'gallery',
-      type: 'relationship',
+      name: 'items',
+      type: 'array',
       admin: {
         description:
-          'Pick a gallery from the Galleries collection. Leave empty to use individual photos or the featured gallery.',
+          'Add your photos here. Click "Add Photo" for each image. You can upload an image or paste an image link.',
+        initCollapsed: false,
       },
-      relationTo: 'galleries',
+      fields: [
+        imageSource({ name: 'image', required: true }),
+        {
+          name: 'caption',
+          type: 'text',
+          admin: {
+            description: 'Photo title/caption (optional).',
+          },
+        },
+        {
+          name: 'meta',
+          type: 'text',
+          admin: {
+            description: 'Small detail (optional), e.g. "2024 · Lisbon".',
+          },
+        },
+      ],
+      labels: {
+        singular: 'Photo',
+        plural: 'Photos',
+      },
+      minRows: 1,
     },
     {
       name: 'photos',
@@ -42,36 +70,17 @@ export const ScrollGallery: Block = {
       hasMany: true,
       admin: {
         description:
-          'Pick photos directly from the Photos library. Used when no gallery is selected above and takes precedence over the inline images below.',
+          'Advanced (optional): pick photos from the Photos library instead of adding them above.',
       },
     },
     {
-      name: 'items',
-      type: 'array',
+      name: 'gallery',
+      type: 'relationship',
       admin: {
         description:
-          'Fallback inline images. Only used when no gallery or photos are available (e.g. before seeding).',
-        initCollapsed: true,
+          'Advanced (optional): use a saved Gallery from the Library. Leave empty if you added photos above.',
       },
-      fields: [
-        imageSource({ name: 'image', required: true }),
-        {
-          name: 'caption',
-          type: 'text',
-        },
-        {
-          name: 'meta',
-          type: 'text',
-          admin: {
-            description: 'Short detail, e.g. "35mm · Lisbon · 2024".',
-          },
-        },
-      ],
-      labels: {
-        singular: 'Image',
-        plural: 'Images',
-      },
-      minRows: 1,
+      relationTo: 'galleries',
     },
   ],
 }

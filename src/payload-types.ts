@@ -160,6 +160,8 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * The pages on your website. Edit "Home" to change the main page.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
  */
@@ -240,6 +242,8 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Blog posts (optional). You can ignore this if you do not use a blog.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts".
  */
@@ -294,6 +298,8 @@ export interface Post {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Upload images and files here (logos, general images). For portfolio photos, use "Photos".
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
@@ -442,15 +448,15 @@ export interface ScrollBannerBlock {
   location?: string | null;
   image?: {
     /**
-     * Pick an image from the media library.
+     * Upload/select an image (recommended).
      */
     media?: (number | null) | Media;
     /**
-     * External image URL. Used when no media is selected (e.g. a placeholder).
+     * Optional: paste an image link instead of uploading.
      */
     url?: string | null;
     /**
-     * Describes the image for screen readers and SEO.
+     * Short image description (optional, but good for SEO).
      */
     alt?: string | null;
   };
@@ -467,100 +473,59 @@ export interface ScrollBannerBlock {
  * via the `definition` "ScrollGalleryBlock".
  */
 export interface ScrollGalleryBlock {
+  /**
+   * Small text above the heading (optional).
+   */
   eyebrow?: string | null;
   /**
-   * Optional large heading above the gallery.
+   * Main heading (optional).
    */
   heading?: string | null;
+  /**
+   * Short intro text (optional).
+   */
   intro?: string | null;
   /**
-   * Pick a gallery from the Galleries collection. Leave empty to use individual photos or the featured gallery.
-   */
-  gallery?: (number | null) | Gallery;
-  /**
-   * Pick photos directly from the Photos library. Used when no gallery is selected above and takes precedence over the inline images below.
-   */
-  photos?: (number | Photo)[] | null;
-  /**
-   * Fallback inline images. Only used when no gallery or photos are available (e.g. before seeding).
+   * Add your photos here. Click "Add Photo" for each image. You can upload an image or paste an image link.
    */
   items?:
     | {
         image?: {
           /**
-           * Pick an image from the media library.
+           * Upload/select an image (recommended).
            */
           media?: (number | null) | Media;
           /**
-           * External image URL. Used when no media is selected (e.g. a placeholder).
+           * Optional: paste an image link instead of uploading.
            */
           url?: string | null;
           /**
-           * Describes the image for screen readers and SEO.
+           * Short image description (optional, but good for SEO).
            */
           alt?: string | null;
         };
+        /**
+         * Photo title/caption (optional).
+         */
         caption?: string | null;
         /**
-         * Short detail, e.g. "35mm · Lisbon · 2024".
+         * Small detail (optional), e.g. "2024 · Lisbon".
          */
         meta?: string | null;
         id?: string | null;
       }[]
     | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'scrollGallery';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "galleries".
- */
-export interface Gallery {
-  id: number;
-  title: string;
   /**
-   * Optional short identifier, e.g. "selected-work".
-   */
-  slug?: string | null;
-  description?: string | null;
-  /**
-   * Use this gallery as the default one shown where a block has no gallery selected.
-   */
-  featured?: boolean | null;
-  /**
-   * Pick photos from the Photos library. These are shown in the gallery, in the order selected and take precedence over the inline images below.
+   * Advanced (optional): pick photos from the Photos library instead of adding them above.
    */
   photos?: (number | Photo)[] | null;
   /**
-   * Fallback inline images used only when no photos are selected above (e.g. before the library is filled).
+   * Advanced (optional): use a saved Gallery from the Library. Leave empty if you added photos above.
    */
-  images?:
-    | {
-        image?: {
-          /**
-           * Pick an image from the media library.
-           */
-          media?: (number | null) | Media;
-          /**
-           * External image URL. Used when no media is selected (e.g. a placeholder).
-           */
-          url?: string | null;
-          /**
-           * Describes the image for screen readers and SEO.
-           */
-          alt?: string | null;
-        };
-        caption?: string | null;
-        /**
-         * Short detail, e.g. "35mm · Lisbon · 2024".
-         */
-        meta?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
+  gallery?: (number | null) | Gallery;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'scrollGallery';
 }
 /**
  * Upload photography here. Galleries and page blocks pick from this library.
@@ -690,20 +655,22 @@ export interface Photo {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "PhotographerProfileBlock".
+ * via the `definition` "galleries".
  */
-export interface PhotographerProfileBlock {
-  eyebrow?: string | null;
+export interface Gallery {
+  id: number;
+  title: string;
   /**
-   * A short statement about the photographer.
+   * Optional short identifier, e.g. "selected-work".
    */
-  heading: string;
+  slug?: string | null;
+  description?: string | null;
   /**
-   * One or two paragraphs of description.
+   * Use this gallery as the default one shown where a block has no gallery selected.
    */
-  bio?: string | null;
+  featured?: boolean | null;
   /**
-   * Pick photos from the Photos library for the masonry cluster. Takes precedence over the inline images below.
+   * Pick photos from the Photos library. These are shown in the gallery, in the order selected and take precedence over the inline images below.
    */
   photos?: (number | Photo)[] | null;
   /**
@@ -713,26 +680,79 @@ export interface PhotographerProfileBlock {
     | {
         image?: {
           /**
-           * Pick an image from the media library.
+           * Upload/select an image (recommended).
            */
           media?: (number | null) | Media;
           /**
-           * External image URL. Used when no media is selected (e.g. a placeholder).
+           * Optional: paste an image link instead of uploading.
            */
           url?: string | null;
           /**
-           * Describes the image for screen readers and SEO.
+           * Short image description (optional, but good for SEO).
+           */
+          alt?: string | null;
+        };
+        caption?: string | null;
+        /**
+         * Short detail, e.g. "35mm · Lisbon · 2024".
+         */
+        meta?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PhotographerProfileBlock".
+ */
+export interface PhotographerProfileBlock {
+  /**
+   * Small label above the heading (optional).
+   */
+  eyebrow?: string | null;
+  /**
+   * Main heading.
+   */
+  heading: string;
+  /**
+   * Your about text (1-2 paragraphs).
+   */
+  bio?: string | null;
+  /**
+   * Add your photos here. Click "Add Image" to upload/select each photo for the About section.
+   */
+  images?:
+    | {
+        image?: {
+          /**
+           * Upload/select an image (recommended).
+           */
+          media?: (number | null) | Media;
+          /**
+           * Optional: paste an image link instead of uploading.
+           */
+          url?: string | null;
+          /**
+           * Short image description (optional, but good for SEO).
            */
           alt?: string | null;
         };
         id?: string | null;
       }[]
     | null;
+  /**
+   * Advanced (optional): pick photos from the Photos library instead of adding images above.
+   */
+  photos?: (number | Photo)[] | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'photographerProfile';
 }
 /**
+ * Categories for blog posts (optional).
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "categories".
  */
@@ -757,6 +777,8 @@ export interface Category {
   createdAt: string;
 }
 /**
+ * People who can log in to this admin panel.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
@@ -1140,7 +1162,7 @@ export interface FilmReelBlock {
          */
         media?: (number | null) | Video;
         /**
-         * External MP4 URL, used when no video is selected above (e.g. https://assets.mixkit.co/videos/5218/5218-720.mp4).
+         * Optional: paste an MP4 video link. If you uploaded a video above, you can leave this empty.
          */
         url?: string | null;
         /**
@@ -1675,8 +1697,6 @@ export interface ScrollGalleryBlockSelect<T extends boolean = true> {
   eyebrow?: T;
   heading?: T;
   intro?: T;
-  gallery?: T;
-  photos?: T;
   items?:
     | T
     | {
@@ -1691,6 +1711,8 @@ export interface ScrollGalleryBlockSelect<T extends boolean = true> {
         meta?: T;
         id?: T;
       };
+  photos?: T;
+  gallery?: T;
   id?: T;
   blockName?: T;
 }
@@ -1702,7 +1724,6 @@ export interface PhotographerProfileBlockSelect<T extends boolean = true> {
   eyebrow?: T;
   heading?: T;
   bio?: T;
-  photos?: T;
   images?:
     | T
     | {
@@ -1715,6 +1736,7 @@ export interface PhotographerProfileBlockSelect<T extends boolean = true> {
             };
         id?: T;
       };
+  photos?: T;
   id?: T;
   blockName?: T;
 }
@@ -2393,6 +2415,8 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * Links shown at the top of your website.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header".
  */
@@ -2422,6 +2446,8 @@ export interface Header {
   createdAt?: string | null;
 }
 /**
+ * Links shown at the bottom of your website.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "footer".
  */
@@ -2451,7 +2477,7 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
- * Global content for the whole website — identity, contact, SEO, banner and footer.
+ * Change your website name, logo, contact details, SEO, home banner, and footer here.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "settings".

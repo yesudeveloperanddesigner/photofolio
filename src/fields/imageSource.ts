@@ -28,7 +28,7 @@ export const imageSource: ImageSourceType = ({
         name: 'media',
         type: 'upload',
         admin: {
-          description: 'Pick an image from the media library.',
+          description: 'Upload/select an image (recommended).',
         },
         relationTo: 'media',
       },
@@ -36,15 +36,14 @@ export const imageSource: ImageSourceType = ({
         name: 'url',
         type: 'text',
         admin: {
-          description:
-            'External image URL. Used when no media is selected (e.g. a placeholder).',
+          description: 'Optional: paste an image link instead of uploading.',
         },
       },
       {
         name: 'alt',
         type: 'text',
         admin: {
-          description: 'Describes the image for screen readers and SEO.',
+          description: 'Short image description (optional, but good for SEO).',
         },
       },
     ],

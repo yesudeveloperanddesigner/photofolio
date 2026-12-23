@@ -51,6 +51,8 @@ export const Posts: CollectionConfig<'posts'> = {
     },
   },
   admin: {
+    group: 'Blog',
+    description: 'Blog posts (optional). You can ignore this if you do not use a blog.',
     defaultColumns: ['title', 'slug', 'updatedAt'],
     livePreview: {
       url: ({ data, req }) =>

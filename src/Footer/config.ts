@@ -5,8 +5,13 @@ import { revalidateFooter } from './hooks/revalidateFooter'
 
 export const Footer: GlobalConfig = {
   slug: 'footer',
+  label: 'Footer Menu',
   access: {
     read: () => true,
+  },
+  admin: {
+    group: 'Website',
+    description: 'Links shown at the bottom of your website.',
   },
   fields: [
     {

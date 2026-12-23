@@ -13,8 +13,8 @@ export const Settings: GlobalConfig = {
     read: () => true,
   },
   admin: {
-    group: 'Settings',
-    description: 'Global content for the whole website — identity, contact, SEO, banner and footer.',
+    group: 'Website',
+    description: 'Change your website name, logo, contact details, SEO, home banner, and footer here.',
   },
   fields: [
     {

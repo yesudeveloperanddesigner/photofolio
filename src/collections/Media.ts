@@ -19,6 +19,10 @@ const dirname = path.dirname(filename)
 export const Media: CollectionConfig = {
   slug: 'media',
   folders: true,
+  admin: {
+    group: 'Uploads',
+    description: 'Upload images and files here (logos, general images). For portfolio photos, use "Photos".',
+  },
   access: {
     create: authenticated,
     delete: authenticated,

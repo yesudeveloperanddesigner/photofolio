@@ -42,7 +42,9 @@ export const Pages: CollectionConfig<'pages'> = {
     slug: true,
   },
   admin: {
+    group: 'Website',
     defaultColumns: ['title', 'slug', 'updatedAt'],
+    description: 'The pages on your website. Edit "Home" to change the main page.',
     livePreview: {
       url: ({ data, req }) =>
         generatePreviewPath({
