@@ -182,73 +182,45 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
 
       const buildMobile = () => {
         const imageEls = gsap.utils.toArray<HTMLElement>('[data-masonry]', section)
-        const eyebrow = section.querySelector<HTMLElement>('[data-about-text="eyebrow"]')
-        const headingEl = section.querySelector<HTMLElement>('[data-about-text="heading"]')
-        const bioEl = section.querySelector<HTMLElement>('[data-about-text="bio"]')
+        const textEls = gsap.utils.toArray<HTMLElement>('[data-about-text]', section)
         gsap.set(gsap.utils.toArray('[data-caret]', section), { autoAlpha: 0 })
+        gsap.set(textEls, { autoAlpha: 1, clearProps: 'transform' })
+        gsap.set(imageEls, { clearProps: 'transform,opacity,visibility,zIndex,willChange' })
 
-        // Mobile: keep the scattered -> organized effect, but without pinning
-        // (pinning causes scroll-stuck/jank on mobile browsers).
-        const gridRect = grid.getBoundingClientRect()
-        const centerX = gridRect.width / 2
-        const centerY = gridRect.height / 2
+        // Mobile: visible scattered pile first, then organize when the section enters.
+        // No pin/scrub = smooth native scrolling.
         const count = imageEls.length || 1
-
         imageEls.forEach((el, i) => {
-          const r = el.getBoundingClientRect()
-          const elCenterX = r.left - gridRect.left + r.width / 2
-          const elCenterY = r.top - gridRect.top + r.height / 2
-          const dx = centerX - elCenterX
-          const dy = centerY - elCenterY
           const angle = (i / count) * Math.PI * 2 - Math.PI / 2
-          const radiusX = Math.min(gridRect.width * 0.18, 140)
-          const radiusY = Math.min(gridRect.height * 0.14, 110)
-          const jitterX = gsap.utils.random(-20, 20)
-          const jitterY = gsap.utils.random(-16, 16)
-
+          const radiusX = 34 + (i % 3) * 10
+          const radiusY = 20 + (i % 2) * 8
           gsap.set(el, {
             autoAlpha: 1,
-            rotation: gsap.utils.random(-10, 10),
-            scale: gsap.utils.random(0.9, 0.98),
-            x: dx + Math.cos(angle) * radiusX + jitterX,
-            y: dy + Math.sin(angle) * radiusY + jitterY,
+            rotation: (i % 2 === 0 ? -1 : 1) * (6 + (i % 4) * 2),
+            scale: 0.94,
+            x: Math.cos(angle) * radiusX,
+            y: Math.sin(angle) * radiusY,
             zIndex: i + 1,
           })
         })
 
-        const tl = gsap.timeline({
-          defaults: { ease: 'power2.out' },
-          scrollTrigger: {
-            end: 'bottom 70%',
-            invalidateOnRefresh: true,
-            scrub: 0.6,
-            start: 'top 80%',
-            trigger: grid,
-          },
-        })
-
-        tl.to(imageEls, {
-          autoAlpha: 1,
-          duration: 1,
-          rotation: 0,
-          scale: 1,
-          stagger: { amount: 0.35, from: 'random' },
-          x: 0,
-          y: 0,
-          clearProps: 'zIndex',
-        })
-
-        // Light text reveal (no typewriter on mobile for performance/readability).
-        gsap.from([eyebrow, headingEl, bioEl].filter(Boolean), {
-          autoAlpha: 0,
-          duration: 0.7,
-          ease: 'power2.out',
-          stagger: 0.08,
-          y: 16,
-          scrollTrigger: {
-            start: 'top 85%',
-            trigger: section,
-            once: true,
+        ScrollTrigger.create({
+          once: true,
+          start: 'top 88%',
+          trigger: section,
+          onEnter: () => {
+            gsap.to(imageEls, {
+              autoAlpha: 1,
+              clearProps: 'transform,opacity,visibility,zIndex,willChange',
+              duration: 0.8,
+              ease: 'power3.out',
+              overwrite: 'auto',
+              rotation: 0,
+              scale: 1,
+              stagger: { amount: 0.2, from: 'center' },
+              x: 0,
+              y: 0,
+            })
           },
         })
       }

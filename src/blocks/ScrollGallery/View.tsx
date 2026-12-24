@@ -116,6 +116,7 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
         // horizontal scrolling while the tween drives it.
         gsap.set(track, { overflowX: 'visible' })
         gsap.set(track, { willChange: 'transform' })
+        gsap.set('[data-item]', { autoAlpha: 1, clearProps: 'opacity,visibility,transform' })
 
         const scrollTween = gsap.fromTo(
           track,
@@ -124,45 +125,45 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
             ease: 'none',
             x: () => getMetrics().endX,
             scrollTrigger: {
-              anticipatePin: 1,
+              anticipatePin: isDesktop ? 1 : 0,
               end: () => '+=' + getMetrics().travel,
               invalidateOnRefresh: true,
               pin,
-              scrub: isDesktop ? 1 : 0.6,
+              scrub: isDesktop ? 1 : 0.4,
               // Pin once the gallery reaches the middle of the viewport so it
               // stays vertically centred while the section is pinned.
               start: 'center center',
               trigger: pin,
-              snap: {
-                delay: 0.08,
-                duration: { max: 0.45, min: 0.2 },
-                ease: 'power2.out',
-                snapTo: (value: number) => {
-                  const points = getSnapPoints()
-                  return points.reduce(
-                    (best, p) => (Math.abs(p - value) < Math.abs(best - value) ? p : best),
-                    points[0],
-                  )
-                },
-              },
+              // Snap can feel "stuck" on mobile; keep it desktop-only.
+              ...(isDesktop
+                ? {
+                    snap: {
+                      delay: 0.08,
+                      duration: { max: 0.45, min: 0.2 },
+                      ease: 'power2.out',
+                      snapTo: (value: number) => {
+                        const points = getSnapPoints()
+                        return points.reduce(
+                          (best, p) => (Math.abs(p - value) < Math.abs(best - value) ? p : best),
+                          points[0],
+                        )
+                      },
+                    },
+                  }
+                : {}),
             },
           },
         )
 
-        const { startX } = getMetrics()
-
-        gsap.utils.toArray<HTMLElement>('[data-item]').forEach((item) => {
-          const inner = item.querySelector<HTMLElement>('[data-parallax]')
-
-          // Start offset to the right, then drift leftwards as the item enters.
-          // Keep the scale smaller on mobile to reduce GPU/memory pressure.
-          if (inner) {
-            const scale = isDesktop ? 1.18 : 1.08
-            const drift = isDesktop ? 10 : 6
-            gsap.set(inner, { scale, willChange: 'transform' })
+        // Desktop-only parallax for smoothness on mobile.
+        if (isDesktop) {
+          gsap.utils.toArray<HTMLElement>('[data-item]').forEach((item) => {
+            const inner = item.querySelector<HTMLElement>('[data-parallax]')
+            if (!inner) return
+            gsap.set(inner, { scale: 1.14, willChange: 'transform' })
             gsap.fromTo(
               inner,
-              { xPercent: drift },
+              { xPercent: 8 },
               {
                 ease: 'none',
                 scrollTrigger: {
@@ -172,48 +173,23 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
                   start: 'left right',
                   trigger: item,
                 },
-                xPercent: -drift,
+                xPercent: -8,
               },
             )
-          }
-
-          // Items already visible at the offset start stay visible; the rest
-          // fade in from the right as they enter.
-          const leftAtStart = item.offsetLeft - track.offsetLeft + startX
-          if (leftAtStart < window.innerWidth * 0.95) {
-            gsap.set(item, { autoAlpha: 1 })
-            return
-          }
-
-          gsap.fromTo(
-            item,
-            { autoAlpha: 0.15 },
-            {
-              ease: 'none',
-              scrollTrigger: {
-                containerAnimation: scrollTween,
-                end: 'left 70%',
-                scrub: true,
-                start: 'left 95%',
-                trigger: item,
-              },
-              autoAlpha: 1,
-            },
-          )
-        })
+          })
+        } else {
+          gsap.set('[data-parallax]', { clearProps: 'transform,scale,willChange,xPercent' })
+        }
       }
 
-      // Pinned horizontal scroll only on desktop. On mobile/tablet use native
-      // horizontal swipe (no pin/scrub) to avoid scroll-lock/"stuck" behavior.
+      // Pinned horizontal "slideshow" scroll for both desktop and mobile.
+      // Mobile uses lighter settings (no snap/parallax) to avoid jank/stuck feel.
       mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => {
         buildHorizontal(true)
       })
 
       mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', () => {
-        // Reset any transforms from previous desktop renders and keep native scroll.
-        gsap.set(track, { clearProps: 'transform,overflowX,willChange' })
-        gsap.set('[data-parallax]', { clearProps: 'transform,scale,willChange' })
-        gsap.set('[data-item]', { clearProps: 'opacity,visibility' })
+        buildHorizontal(false)
       })
 
       // Keep the pin distance and snap points accurate when images load or the
