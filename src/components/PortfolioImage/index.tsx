@@ -30,6 +30,7 @@ type Props = {
   fill?: boolean
   image?: PortfolioImageValue
   imgClassName?: string
+  loading?: 'eager' | 'lazy'
   priority?: boolean
   sizes?: string
   width?: number
@@ -49,6 +50,7 @@ export const PortfolioImage: React.FC<Props> = ({
   fill,
   image,
   imgClassName,
+  loading,
   priority,
   sizes,
   width,
@@ -82,7 +84,7 @@ export const PortfolioImage: React.FC<Props> = ({
 
   if (!src) return null
 
-  // Use a mobile-friendly default quality; full-quality originals were too heavy.
+  // Mobile-friendly quality (allowed in next.config.ts); full-quality originals were too heavy.
   const quality = 78
 
   if (fill) {
@@ -91,6 +93,7 @@ export const PortfolioImage: React.FC<Props> = ({
         alt={alt}
         className={cn('h-full w-full object-cover', imgClassName)}
         fill
+        loading={loading}
         priority={priority}
         quality={quality}
         sizes={sizes ?? '100vw'}
@@ -104,6 +107,7 @@ export const PortfolioImage: React.FC<Props> = ({
       alt={alt}
       className={cn(imgClassName)}
       height={resolvedHeight ?? 1200}
+      loading={loading}
       priority={priority}
       quality={quality}
       sizes={sizes}

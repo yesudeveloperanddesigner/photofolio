@@ -187,42 +187,44 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
         gsap.set(textEls, { autoAlpha: 1, clearProps: 'transform' })
         gsap.set(imageEls, { clearProps: 'transform,opacity,visibility,zIndex,willChange' })
 
-        // Mobile: visible scattered pile first, then organize when the section enters.
-        // No pin/scrub = smooth native scrolling.
+        // Mobile: smooth, scroll-linked scattered -> organized sequence (same
+        // feel as the gallery slideshow, without pinning that locks scrolling).
         const count = imageEls.length || 1
-        imageEls.forEach((el, i) => {
-          const angle = (i / count) * Math.PI * 2 - Math.PI / 2
-          const radiusX = 34 + (i % 3) * 10
-          const radiusY = 20 + (i % 2) * 8
-          gsap.set(el, {
-            autoAlpha: 1,
-            rotation: (i % 2 === 0 ? -1 : 1) * (6 + (i % 4) * 2),
-            scale: 0.94,
-            x: Math.cos(angle) * radiusX,
-            y: Math.sin(angle) * radiusY,
-            zIndex: i + 1,
-          })
-        })
-
-        ScrollTrigger.create({
-          once: true,
-          start: 'top 88%',
-          trigger: section,
-          onEnter: () => {
-            gsap.to(imageEls, {
-              autoAlpha: 1,
-              clearProps: 'transform,opacity,visibility,zIndex,willChange',
-              duration: 0.8,
-              ease: 'power3.out',
-              overwrite: 'auto',
-              rotation: 0,
-              scale: 1,
-              stagger: { amount: 0.2, from: 'center' },
-              x: 0,
-              y: 0,
-            })
+        gsap.fromTo(
+          imageEls,
+          {
+            autoAlpha: 0.35,
+            rotation: (i) => ((i % 2 === 0 ? -1 : 1) * (6 + (i % 4) * 2)),
+            scale: 0.9,
+            x: (i) => {
+              const angle = (i / count) * Math.PI * 2 - Math.PI / 2
+              return Math.cos(angle) * (30 + (i % 3) * 8)
+            },
+            y: (i) => {
+              const angle = (i / count) * Math.PI * 2 - Math.PI / 2
+              return Math.sin(angle) * (20 + (i % 2) * 8)
+            },
           },
-        })
+          {
+            autoAlpha: 1,
+            clearProps: 'transform,opacity,visibility,zIndex,willChange',
+            duration: 1,
+            ease: 'power2.out',
+            overwrite: 'auto',
+            rotation: 0,
+            scale: 1,
+            scrollTrigger: {
+              end: 'bottom 65%',
+              invalidateOnRefresh: true,
+              scrub: 0.6,
+              start: 'top 80%',
+              trigger: grid,
+            },
+            stagger: { amount: 0.28, from: 'center' },
+            x: 0,
+            y: 0,
+          },
+        )
       }
 
       // Desktop pins the grid while the sequence plays; mobile gets the same
@@ -292,6 +294,7 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
                         fill
                         image={item?.image as PortfolioImageValue}
                         imgClassName="object-cover transition-transform duration-[1200ms] ease-out hover:scale-[1.05]"
+                        loading={index < 4 ? 'eager' : 'lazy'}
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                       />
                     </div>
