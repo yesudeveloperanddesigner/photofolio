@@ -70,7 +70,8 @@ export const FilmReelBlock: React.FC<Props> = ({
 
       const centerOf = (el: HTMLElement) => el.offsetTop + el.offsetHeight / 2
 
-      // Desktop threading: first frame starts centred, last frame ends centred.
+      // Thread the strip so the first frame starts centred in the projector
+      // window and the last frame ends centred, letting every clip take its turn.
       const startY = () =>
         frameEls[0] ? filmWindow.clientHeight / 2 - centerOf(frameEls[0]) : 0
       const endY = () =>
@@ -91,7 +92,6 @@ export const FilmReelBlock: React.FC<Props> = ({
       let activeIndex = -1
       let playTimer: number | undefined
       let isWindowVisible = false
-      let activateVisible: () => void = () => {}
 
       const clearPlayTimer = () => {
         if (playTimer !== undefined) window.clearTimeout(playTimer)
@@ -105,11 +105,10 @@ export const FilmReelBlock: React.FC<Props> = ({
           clip.pause()
           clip.classList.add('grayscale')
           clip.style.opacity = ''
-          clip.preload = 'none'
         })
       }
 
-      // Cheap pause during mobile swipes: no class/style writes per scroll tick.
+      // Cheap pause during fast swipes (no style churn).
       const pauseVideosOnly = () => {
         clearPlayTimer()
         if (activeIndex === -1) return
@@ -117,230 +116,108 @@ export const FilmReelBlock: React.FC<Props> = ({
         clipEls.forEach((clip) => clip.pause())
       }
 
-      // Warm metadata for all clips once so first paint of each frame is ready.
+      const setActive = (index: number, mobile: boolean) => {
+        if (index === activeIndex) return
+        activeIndex = index
+        clipEls.forEach((clip, i) => {
+          if (i !== index) {
+            clip.pause()
+            if (mobile) {
+              clip.classList.remove('grayscale')
+              clip.style.opacity = '0.55'
+            } else {
+              clip.classList.add('grayscale')
+              clip.style.opacity = ''
+            }
+            return
+          }
+          clip.classList.remove('grayscale')
+          clip.style.opacity = mobile ? '1' : ''
+          clip.muted = true
+          clip.preload = 'metadata'
+          const started = clip.play()
+          if (started) started.catch((error: DOMException) => {
+            if (error?.name === 'AbortError') return
+          })
+        })
+      }
+
+      // Warm metadata so clips are ready when the section is reached.
       const warmVideos = () => {
         clipEls.forEach((clip) => {
           if (clip.preload === 'none') clip.preload = 'metadata'
         })
       }
 
-      // Only one clip plays at a time: the frame sitting at the middle of the
-      // projector window. On mobile, skip the expensive CSS grayscale filter
-      // on playing video and use compositor-friendly opacity instead.
-      const setActive = (index: number, isMobile: boolean) => {
-        if (index === activeIndex) return
-        activeIndex = index
-        clipEls.forEach((clip, i) => {
-          if (i !== index) {
-            clip.pause()
-            if (isMobile) {
-              clip.classList.remove('grayscale')
-              clip.style.opacity = '0.55'
-            } else {
-              clip.classList.add('grayscale')
-              clip.style.opacity = ''
-              clip.preload = 'metadata'
-            }
-            return
-          }
-          clip.classList.remove('grayscale')
-          clip.style.opacity = isMobile ? '1' : ''
-          // Keep metadata preloaded so frames are ready when scrolled into view.
-          clip.preload = 'metadata'
-          clip.muted = true
-          const started = clip.play()
-          if (started) {
-            started.catch((error: DOMException) => {
-              if (error?.name === 'AbortError') return
-              // Avoid forcing a full reload loop on mobile when autoplay is blocked.
-            })
-          }
-        })
+      const indexFromProgress = (progress: number) => {
+        const max = Math.max(0, clipEls.length - 1)
+        return Math.min(max, Math.max(0, Math.round(progress * max)))
       }
 
-      // Measured on refresh only; reading offsetTop/offsetHeight on every scroll
-      // update forces layout recalculation and stutters on low-spec phones.
-      let frameCenters: number[] = []
-      const measureFrames = () => {
-        frameCenters = frameEls.map(centerOf)
-      }
-      measureFrames()
+      const build = (mobile: boolean) => {
+        if (travel() < 64 || clipEls.length === 0) return
 
-      const closestFrame = (center: number) => {
-        let best = 0
-        let bestDist = Infinity
-        frameCenters.forEach((frameCenter, i) => {
-          const dist = Math.abs(frameCenter - center)
-          if (dist < bestDist) {
-            bestDist = dist
-            best = i
-          }
-        })
-        return best
-      }
-
-      // Desktop: pinned vertical film threading driven by page scroll.
-      const buildDesktop = () => {
-        if (travel() < 64) return
-
-        const syncDesktop = () => {
-          if (!clipEls.length || frameCenters.length === 0) return
-          // A track point p appears at p + y in the window.
-          const y = Number(gsap.getProperty(track, 'y')) || 0
-          setActive(closestFrame(y + filmWindow.clientHeight / 2), false)
-        }
-
-        gsap.fromTo(
-          track,
-          { y: startY },
-          {
-            ease: 'none',
-            y: endY,
-            scrollTrigger: {
-              anticipatePin: 1,
-              end: () => '+=' + Math.max(travel(), window.innerHeight),
-              invalidateOnRefresh: true,
-              onRefresh: () => {
-                measureFrames()
-                syncDesktop()
-              },
-              onUpdate: syncDesktop,
-              pin: grid,
-              scrub: 0.8,
-              start: 'center center',
-              trigger: filmWindow,
-            },
-          },
-        )
-
-        activateVisible = syncDesktop
-        if (isWindowVisible) activateVisible()
-      }
-
-      // Mobile: native scroll-snap inside the projector window. Swiping over the
-      // film is handled by the browser's compositor (zero GSAP pin/scrub and no
-      // video decoding during the swipe). Native overscroll chains to the page
-      // at the first/last frame; we also explicitly release at boundaries so the
-      // page never feels stuck inside the film.
-      const buildMobile = () => {
-        const pad = frameEls[0]
-          ? Math.max(0, filmWindow.clientHeight / 2 - frameEls[0].offsetHeight / 2)
-          : 0
-        gsap.set(track, { paddingTop: pad, paddingBottom: pad })
-        measureFrames()
-
-        const maxScroll = () => Math.max(0, filmWindow.scrollHeight - filmWindow.clientHeight)
-        const atTop = () => filmWindow.scrollTop <= 10
-        const atBottom = () => filmWindow.scrollTop >= maxScroll() - 10
-
-        const setInnerScroll = (enabled: boolean) => {
-          const wanted = enabled ? 'auto' : 'hidden'
-          if (filmWindow.style.overflowY !== wanted) filmWindow.style.overflowY = wanted
-        }
-
-        let touchStartY = 0
-        let lastY = 0
-        const onTouchStart = (event: TouchEvent) => {
-          touchStartY = event.touches[0]?.clientY ?? 0
-          lastY = touchStartY
-          setInnerScroll(true)
-        }
-        const onTouchMove = (event: TouchEvent) => {
-          const y = event.touches[0]?.clientY ?? lastY
-          const delta = y - touchStartY
-          const movingDown = y < lastY // finger up => scroll down the content
-          const movingUp = y > lastY
-          lastY = y
-          // At first frame swiping down/page-up, or last frame swiping up/page-down,
-          // release the film so the page scroll takes over.
-          const release =
-            (atTop() && movingUp && delta > 4) || (atBottom() && movingDown && delta < -4)
-          // Also release when there's nothing to scroll.
-          const noScroll = maxScroll() <= 2
-          setInnerScroll(!(release || noScroll))
-        }
-        const onTouchEnd = () => {
-          setInnerScroll(true)
-        }
-        let wheelTimer: number | undefined
-        const onWheel = (event: WheelEvent) => {
-          const release =
-            (atTop() && event.deltaY < 0) || (atBottom() && event.deltaY > 0) || maxScroll() <= 2
-          // For wheel/trackpad let the native chain happen by releasing at edges.
-          setInnerScroll(!release)
-          if (wheelTimer !== undefined) window.clearTimeout(wheelTimer)
-          wheelTimer = window.setTimeout(() => {
-            setInnerScroll(true)
-            schedulePlay()
-          }, 140)
-        }
-
-        const playCentered = () => {
-          if (!clipEls.length || frameCenters.length === 0) return
-          setActive(closestFrame(filmWindow.scrollTop + filmWindow.clientHeight / 2), true)
-        }
-
-        const schedulePlay = () => {
+        const activate = (index: number) => setActive(index, mobile)
+        const scheduleActivate = (index: number) => {
           clearPlayTimer()
-          playTimer = window.setTimeout(playCentered, 140)
+          playTimer = window.setTimeout(() => activate(index), mobile ? 120 : 0)
         }
 
-        const onScroll = () => {
-          pauseVideosOnly()
-          schedulePlay()
-        }
+        const st = ScrollTrigger.create({
+          animation: gsap.fromTo(track, { y: startY }, { y: endY, ease: 'none', overwrite: 'auto' }),
+          anticipatePin: mobile ? 0 : 1,
+          // Mobile releases right after the last frame; desktop gets a bit more room.
+          end: () => '+=' + (mobile ? Math.max(travel(), window.innerHeight * 0.6) : Math.max(travel(), window.innerHeight)),
+          invalidateOnRefresh: true,
+          onRefresh: (self) => {
+            if (!isWindowVisible) return
+            activate(indexFromProgress(self.progress))
+          },
+          onUpdate: (self) => {
+            if (!isWindowVisible) return
+            // While swiping fast, avoid video decode jank; play when it settles.
+            if (mobile && Math.abs(self.getVelocity()) > 350) {
+              pauseVideosOnly()
+              return
+            }
+            if (mobile) scheduleActivate(indexFromProgress(self.progress))
+            else activate(indexFromProgress(self.progress))
+          },
+          // Pin the projector window on mobile so the reel is the foreground focus;
+          // pin the whole grid on desktop to keep the layout aligned.
+          pin: mobile ? filmWindow : grid,
+          scrub: mobile ? true : 0.8,
+          start: 'center center',
+          trigger: mobile ? filmWindow : filmWindow,
+        })
 
-        filmWindow.addEventListener('scroll', onScroll, { passive: true })
-        filmWindow.addEventListener('touchstart', onTouchStart, { passive: true })
-        filmWindow.addEventListener('touchmove', onTouchMove, { passive: true })
-        filmWindow.addEventListener('touchend', onTouchEnd, { passive: true })
-        filmWindow.addEventListener('touchcancel', onTouchEnd, { passive: true })
-        filmWindow.addEventListener('wheel', onWheel, { passive: true })
-        activateVisible = () => {
-          // Warm up metadata for visible clip so it plays promptly.
-          playCentered()
-        }
-        if (isWindowVisible) activateVisible()
+        // Initial sync when already in view.
+        if (isWindowVisible) activate(indexFromProgress(st.progress))
 
         return () => {
-          filmWindow.removeEventListener('scroll', onScroll)
-          filmWindow.removeEventListener('touchstart', onTouchStart)
-          filmWindow.removeEventListener('touchmove', onTouchMove)
-          filmWindow.removeEventListener('touchend', onTouchEnd)
-          filmWindow.removeEventListener('touchcancel', onTouchEnd)
-          filmWindow.removeEventListener('wheel', onWheel)
-          filmWindow.style.overflowY = ''
-          if (wheelTimer !== undefined) window.clearTimeout(wheelTimer)
           clearPlayTimer()
-          pauseAll()
         }
       }
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // Only decode clips while the projector is on screen.
+        // Only decode/play clips while the projector is on screen.
         const visibility = ScrollTrigger.create({
           end: 'bottom 10%',
           onToggle: (self) => {
             isWindowVisible = self.isActive
-            if (self.isActive) {
-              warmVideos()
-              activateVisible()
-            } else {
-              pauseAll()
-            }
+            if (self.isActive) warmVideos()
+            else pauseAll()
           },
           start: 'top 90%',
           trigger: filmWindow,
         })
-
         isWindowVisible = visibility.isActive
         if (isWindowVisible) warmVideos()
 
-        // Projector flicker: the grain jumps a frame every few ticks.
-        // Skip on small screens to reduce paint cost.
+        // Projector flicker (desktop only) — skip on small screens to reduce paint.
         const grain = section.querySelector<HTMLElement>('[data-grain]')
         let grainTween: gsap.core.Tween | undefined
-        if (grain && window.innerWidth >= 768) {
+        if (grain && window.innerWidth >= 1024) {
           grainTween = gsap.to(grain, {
             backgroundPosition: '0px 180px',
             duration: 1.1,
@@ -355,11 +232,7 @@ export const FilmReelBlock: React.FC<Props> = ({
           duration: 0.9,
           ease: 'expo.out',
           stagger: 0.08,
-          scrollTrigger: {
-            start: 'top 82%',
-            trigger: section,
-            once: true,
-          },
+          scrollTrigger: { once: true, start: 'top 82%', trigger: section },
           y: 28,
         })
 
@@ -369,9 +242,10 @@ export const FilmReelBlock: React.FC<Props> = ({
         }
       })
 
-      // Desktop keeps the pinned film reel; mobile uses native scroll-snap.
-      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', buildDesktop)
-      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', buildMobile)
+      // Desktop: pinned film reel (grid). Mobile: pinned projector window so
+      // swiping goes through every frame before the page continues.
+      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => build(false))
+      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', () => build(true))
 
       return () => mm.revert()
     },
@@ -390,40 +264,36 @@ export const FilmReelBlock: React.FC<Props> = ({
       <div className="container">
         <div className="grid gap-12 lg:grid-cols-12 lg:items-center lg:gap-16" ref={gridRef}>
           <div className="lg:col-span-6">
-            <div className="relative mx-auto aspect-[3/4] w-full max-w-[480px] overflow-hidden bg-neutral-950">
-              {/* Mobile scrolls this inner window natively; the overlays below
-                  stay fixed over the projector frame. */}
+            <div
+              className="relative mx-auto aspect-[3/4] w-full max-w-[480px] overflow-hidden bg-neutral-950"
+              ref={windowRef}
+            >
+              {/* The film strip: frames threaded between two rows of sprocket holes. */}
               <div
-                className="relative h-full w-full max-lg:snap-y max-lg:snap-mandatory max-lg:overflow-y-auto max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden"
-                ref={windowRef}
+                className="absolute inset-x-0 top-0 flex flex-col gap-5 px-[13%] py-10 md:gap-6"
+                data-film-track
+                ref={trackRef}
               >
-                {/* The film strip: frames threaded between two rows of sprocket holes. */}
-                <div
-                  className="absolute inset-x-0 top-0 flex flex-col gap-5 px-[13%] py-10 md:gap-6 max-lg:relative max-lg:inset-auto"
-                  data-film-track
-                  ref={trackRef}
-                >
-                  {clips.map((clip, index) => (
-                    <figure
-                      className="relative aspect-[3/2] shrink-0 overflow-hidden rounded-[3px] bg-neutral-800 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] max-lg:snap-center"
-                      data-frame
-                      key={clip.id ?? index}
-                    >
-                      <video
-                        className="h-full w-full object-cover grayscale transition-[filter] duration-700 ease-out max-lg:transition-none"
-                        data-clip
-                        loop
-                        muted
-                        playsInline
-                        preload="metadata"
-                        src={clip.src}
-                      />
-                      <span className="pointer-events-none absolute bottom-2 left-2 rounded-[2px] bg-neutral-950/60 px-1.5 py-0.5 text-[0.55rem] tabular-nums tracking-[0.25em] text-white/75">
-                        {String(index + 1).padStart(2, '0')} / {total}
-                      </span>
-                    </figure>
-                  ))}
-                </div>
+                {clips.map((clip, index) => (
+                  <figure
+                    className="relative aspect-[3/2] shrink-0 overflow-hidden rounded-[3px] bg-neutral-800 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+                    data-frame
+                    key={clip.id ?? index}
+                  >
+                    <video
+                      className="h-full w-full object-cover grayscale transition-[filter] duration-700 ease-out max-lg:transition-none max-lg:[filter:none]"
+                      data-clip
+                      loop
+                      muted
+                      playsInline
+                      preload="metadata"
+                      src={clip.src}
+                    />
+                    <span className="pointer-events-none absolute bottom-2 left-2 rounded-[2px] bg-neutral-950/60 px-1.5 py-0.5 text-[0.55rem] tabular-nums tracking-[0.25em] text-white/75">
+                      {String(index + 1).padStart(2, '0')} / {total}
+                    </span>
+                  </figure>
+                ))}
               </div>
 
               {/* Sprocket holes along both edges of the film. */}
@@ -453,7 +323,7 @@ export const FilmReelBlock: React.FC<Props> = ({
               />
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-0 z-20 opacity-[0.14] mix-blend-overlay"
+                className="pointer-events-none absolute inset-0 z-20 opacity-[0.14] mix-blend-overlay max-lg:hidden"
                 data-grain
                 style={{ backgroundImage: FILM_GRAIN, backgroundSize: '180px 180px' }}
               />
