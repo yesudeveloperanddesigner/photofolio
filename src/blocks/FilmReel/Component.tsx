@@ -93,27 +93,47 @@ export const FilmReelBlock: React.FC<Props> = ({
       })
 
       let activeIndex = -1
+      let playTimer: number | undefined
+
+      const clearPlayTimer = () => {
+        if (playTimer !== undefined) window.clearTimeout(playTimer)
+        playTimer = undefined
+      }
 
       const pauseAll = () => {
+        clearPlayTimer()
         activeIndex = -1
         clipEls.forEach((clip) => {
           clip.pause()
           clip.classList.add('grayscale')
+          clip.style.opacity = ''
+          clip.preload = 'none'
         })
       }
 
       // Only one clip plays at a time: the frame sitting at the middle of the
-      // projector window. Everything else stays paused and desaturated.
-      const setActive = (index: number) => {
+      // projector window. On mobile, skip the expensive CSS grayscale filter
+      // on playing video and use compositor-friendly opacity instead.
+      const setActive = (index: number, isMobile: boolean) => {
         if (index === activeIndex) return
         activeIndex = index
         clipEls.forEach((clip, i) => {
           if (i !== index) {
             clip.pause()
-            clip.classList.add('grayscale')
+            if (isMobile) {
+              clip.classList.remove('grayscale')
+              clip.style.opacity = '0.55'
+              clip.preload = 'none'
+            } else {
+              clip.classList.add('grayscale')
+              clip.style.opacity = ''
+              clip.preload = 'metadata'
+            }
             return
           }
           clip.classList.remove('grayscale')
+          clip.style.opacity = isMobile ? '1' : ''
+          clip.preload = isMobile ? 'auto' : 'metadata'
           clip.muted = true
           const started = clip.play()
           if (started) {
@@ -133,7 +153,7 @@ export const FilmReelBlock: React.FC<Props> = ({
       }
       measureFrames()
 
-      const syncActive = () => {
+      const syncActive = (self?: ScrollTrigger, isMobile = false, isDesktop = true) => {
         if (!clipEls.length || frameCenters.length === 0) return
 
         // A track point p appears at p + y in the window; find the frame whose
@@ -151,15 +171,30 @@ export const FilmReelBlock: React.FC<Props> = ({
           }
         })
 
-        setActive(best)
+        if (isMobile) {
+          // While swiping quickly, pause decoding so the film strip stays on
+          // the compositor; start the centred clip once the swipe settles.
+          if (self && Math.abs(self.getVelocity()) > 500) {
+            clearPlayTimer()
+            if (activeIndex !== -1) pauseAll()
+            return
+          }
+          clearPlayTimer()
+          playTimer = window.setTimeout(() => setActive(best, true), 110)
+          return
+        }
+
+        clearPlayTimer()
+        setActive(best, !isDesktop)
       }
 
-      const build = (pinned: boolean) => {
+      const build = (isDesktop: boolean) => {
         if (travel() < 64) return
 
-        // Pin on both desktop and mobile so all frames are shown in sequence
-        // before scrolling continues. Mobile scrubs 1:1 so touch scrolling
-        // never lags behind the finger.
+        // While the projector is in the foreground, swiping is dedicated to
+        // threading the film 1:1. On mobile pin just the film window (not the
+        // whole grid) and end at the exact travel distance so normal page
+        // scrolling resumes cleanly at both ends.
         gsap.fromTo(
           track,
           { y: startY },
@@ -167,16 +202,16 @@ export const FilmReelBlock: React.FC<Props> = ({
             ease: 'none',
             y: endY,
             scrollTrigger: {
-              anticipatePin: pinned ? 1 : 0,
-              end: () => '+=' + Math.max(travel(), window.innerHeight * (pinned ? 1 : 0.9)),
+              anticipatePin: isDesktop ? 1 : 0,
+              end: () => '+=' + (isDesktop ? Math.max(travel(), window.innerHeight) : travel()),
               invalidateOnRefresh: true,
               onRefresh: () => {
                 measureFrames()
-                syncActive()
+                syncActive(undefined, !isDesktop, isDesktop)
               },
-              onUpdate: syncActive,
-              pin: grid,
-              scrub: pinned ? 0.8 : true,
+              onUpdate: (self) => syncActive(self, !isDesktop, isDesktop),
+              pin: isDesktop ? grid : filmWindow,
+              scrub: isDesktop ? 0.8 : true,
               start: 'center center',
               trigger: filmWindow,
             },
@@ -187,14 +222,15 @@ export const FilmReelBlock: React.FC<Props> = ({
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         // Only decode clips while the projector is on screen, then keep the
         // frame at the middle of the window playing.
+        const isMobile = window.innerWidth < 1024
         const visibility = ScrollTrigger.create({
           end: 'bottom 10%',
-          onToggle: (self) => (self.isActive ? syncActive() : pauseAll()),
+          onToggle: (self) => (self.isActive ? syncActive(undefined, isMobile, !isMobile) : pauseAll()),
           start: 'top 90%',
           trigger: filmWindow,
         })
 
-        if (visibility.isActive) syncActive()
+        if (visibility.isActive) syncActive(undefined, isMobile, !isMobile)
 
         // Projector flicker: the grain jumps a frame every few ticks.
         // Skip on small screens to reduce paint cost.
@@ -268,12 +304,12 @@ export const FilmReelBlock: React.FC<Props> = ({
                     key={clip.id ?? index}
                   >
                     <video
-                      className="h-full w-full object-cover grayscale transition-[filter] duration-700 ease-out"
+                      className="h-full w-full object-cover grayscale transition-[filter] duration-700 ease-out max-lg:transition-none"
                       data-clip
                       loop
                       muted
                       playsInline
-                      preload="metadata"
+                      preload="none"
                       src={clip.src}
                     />
                     <span className="pointer-events-none absolute bottom-2 left-2 rounded-[2px] bg-neutral-950/60 px-1.5 py-0.5 text-[0.55rem] tabular-nums tracking-[0.25em] text-white/75">
