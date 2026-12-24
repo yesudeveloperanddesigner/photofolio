@@ -187,44 +187,42 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
         gsap.set(textEls, { autoAlpha: 1, clearProps: 'transform' })
         gsap.set(imageEls, { clearProps: 'transform,opacity,visibility,zIndex,willChange' })
 
-        // Mobile: smooth, scroll-linked scattered -> organized sequence (same
-        // feel as the gallery slideshow, without pinning that locks scrolling).
+        // Mobile: scatter the photos into a visible pile, then organize them with a
+        // short staggered tween when the grid enters view. Time-based (not scrubbed)
+        // and transform-only so touch scrolling stays on the browser's compositor.
         const count = imageEls.length || 1
-        gsap.fromTo(
-          imageEls,
-          {
-            autoAlpha: 0.35,
-            rotation: (i) => ((i % 2 === 0 ? -1 : 1) * (6 + (i % 4) * 2)),
-            scale: 0.9,
-            x: (i) => {
-              const angle = (i / count) * Math.PI * 2 - Math.PI / 2
-              return Math.cos(angle) * (30 + (i % 3) * 8)
-            },
-            y: (i) => {
-              const angle = (i / count) * Math.PI * 2 - Math.PI / 2
-              return Math.sin(angle) * (20 + (i % 2) * 8)
-            },
+        imageEls.forEach((el, i) => {
+          const angle = (i / count) * Math.PI * 2 - Math.PI / 2
+          gsap.set(el, {
+            rotation: (i % 2 === 0 ? -1 : 1) * (6 + (i % 4) * 2),
+            scale: 0.92,
+            x: Math.cos(angle) * (28 + (i % 3) * 8),
+            y: Math.sin(angle) * (18 + (i % 2) * 8),
+            zIndex: i + 1,
+          })
+        })
+
+        ScrollTrigger.create({
+          once: true,
+          start: 'top 85%',
+          trigger: grid,
+          onEnter: () => {
+            gsap.set(imageEls, { willChange: 'transform' })
+            gsap.to(imageEls, {
+              duration: 0.85,
+              ease: 'power3.out',
+              overwrite: 'auto',
+              rotation: 0,
+              scale: 1,
+              stagger: { amount: 0.22, from: 'center' },
+              x: 0,
+              y: 0,
+              onComplete: () => {
+                gsap.set(imageEls, { clearProps: 'transform,willChange,zIndex' })
+              },
+            })
           },
-          {
-            autoAlpha: 1,
-            clearProps: 'transform,opacity,visibility,zIndex,willChange',
-            duration: 1,
-            ease: 'power2.out',
-            overwrite: 'auto',
-            rotation: 0,
-            scale: 1,
-            scrollTrigger: {
-              end: 'bottom 65%',
-              invalidateOnRefresh: true,
-              scrub: 0.6,
-              start: 'top 80%',
-              trigger: grid,
-            },
-            stagger: { amount: 0.28, from: 'center' },
-            x: 0,
-            y: 0,
-          },
-        )
+        })
       }
 
       // Desktop pins the grid while the sequence plays; mobile gets the same
@@ -279,11 +277,11 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
 
           {cluster.length > 0 && (
             <div className="lg:col-span-6 xl:col-span-7 order-2 lg:order-none" data-masonry-cluster>
-              <div className="columns-2 gap-2 sm:columns-3 sm:gap-3 lg:gap-2 xl:gap-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:block lg:columns-2 lg:gap-2 xl:gap-3">
                 {cluster.map((item, index) => (
                   <figure
                     className={cn(
-                      'relative mb-2 break-inside-avoid overflow-hidden bg-muted sm:mb-3 lg:mb-2 xl:mb-3',
+                      'relative overflow-hidden bg-muted lg:mb-2 lg:break-inside-avoid xl:mb-3',
                       masonryAspects[index % masonryAspects.length],
                     )}
                     data-masonry
@@ -294,7 +292,7 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
                         fill
                         image={item?.image as PortfolioImageValue}
                         imgClassName="object-cover transition-transform duration-[1200ms] ease-out hover:scale-[1.05]"
-                        loading={index < 4 ? 'eager' : 'lazy'}
+                        loading="eager"
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                       />
                     </div>

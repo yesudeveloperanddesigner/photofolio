@@ -125,8 +125,16 @@ export const FilmReelBlock: React.FC<Props> = ({
         })
       }
 
+      // Measured on refresh only; reading offsetTop/offsetHeight on every scroll
+      // update forces layout recalculation and stutters on low-spec phones.
+      let frameCenters: number[] = []
+      const measureFrames = () => {
+        frameCenters = frameEls.map((frame) => frame.offsetTop + frame.offsetHeight / 2)
+      }
+      measureFrames()
+
       const syncActive = () => {
-        if (!clipEls.length) return
+        if (!clipEls.length || frameCenters.length === 0) return
 
         // A track point p appears at p + y in the window; find the frame whose
         // centre lands closest to the window's vertical middle.
@@ -135,8 +143,7 @@ export const FilmReelBlock: React.FC<Props> = ({
         let best = 0
         let bestDist = Infinity
 
-        frameEls.forEach((frame, i) => {
-          const frameCenter = frame.offsetTop + frame.offsetHeight / 2
+        frameCenters.forEach((frameCenter, i) => {
           const dist = Math.abs(frameCenter + y - center)
           if (dist < bestDist) {
             bestDist = dist
@@ -151,7 +158,8 @@ export const FilmReelBlock: React.FC<Props> = ({
         if (travel() < 64) return
 
         // Pin on both desktop and mobile so all frames are shown in sequence
-        // before scrolling continues. Mobile uses a shorter/smoother scrub.
+        // before scrolling continues. Mobile scrubs 1:1 so touch scrolling
+        // never lags behind the finger.
         gsap.fromTo(
           track,
           { y: startY },
@@ -159,13 +167,16 @@ export const FilmReelBlock: React.FC<Props> = ({
             ease: 'none',
             y: endY,
             scrollTrigger: {
-              anticipatePin: 1,
+              anticipatePin: pinned ? 1 : 0,
               end: () => '+=' + Math.max(travel(), window.innerHeight * (pinned ? 1 : 0.9)),
               invalidateOnRefresh: true,
-              onRefresh: syncActive,
+              onRefresh: () => {
+                measureFrames()
+                syncActive()
+              },
               onUpdate: syncActive,
               pin: grid,
-              scrub: pinned ? 0.8 : 0.35,
+              scrub: pinned ? 0.8 : true,
               start: 'center center',
               trigger: filmWindow,
             },
@@ -218,8 +229,8 @@ export const FilmReelBlock: React.FC<Props> = ({
         }
       })
 
-      // Desktop threads the film while the section holds still; smaller
-      // screens scrub it as the section passes through the viewport.
+      // Both viewports pin the projector and thread the film; mobile scrubs
+      // 1:1 with no smoothing delay for smoother touch scrolling.
       mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => build(true))
       mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', () => build(false))
 

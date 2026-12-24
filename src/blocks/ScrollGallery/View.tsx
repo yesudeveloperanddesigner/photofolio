@@ -115,7 +115,9 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
         // on the section instead, and making the track visible also disables native
         // horizontal scrolling while the tween drives it.
         gsap.set(track, { overflowX: 'visible' })
-        gsap.set(track, { willChange: 'transform' })
+        // A permanent will-change on a track of large photos is expensive on
+        // low-spec phones; desktop keeps it for smoother compositing.
+        if (isDesktop) gsap.set(track, { willChange: 'transform' })
         gsap.set('[data-item]', { autoAlpha: 1, clearProps: 'opacity,visibility,transform' })
 
         const scrollTween = gsap.fromTo(
@@ -129,7 +131,9 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
               end: () => '+=' + getMetrics().travel,
               invalidateOnRefresh: true,
               pin,
-              scrub: isDesktop ? 1 : 0.4,
+              // 1:1 scrub on mobile so the slideshow tracks the finger with no
+              // lag/"stuck then catch-up" feel.
+              scrub: isDesktop ? 1 : true,
               // Pin once the gallery reaches the middle of the viewport so it
               // stays vertically centred while the section is pinned.
               start: 'center center',
@@ -192,19 +196,22 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
         buildHorizontal(false)
       })
 
-      // Keep the pin distance and snap points accurate when images load or the
-      // number of cards changes.
+      // Desktop-only: card dimensions are fixed by aspect-ratio/width utilities,
+      // so skipping ResizeObserver refreshes on mobile avoids pin jumps.
       let raf = 0
-      const refresh = () => {
-        cancelAnimationFrame(raf)
-        raf = window.requestAnimationFrame(() => ScrollTrigger.refresh())
+      let ro: ResizeObserver | undefined
+      if (window.innerWidth >= 1024) {
+        const refresh = () => {
+          cancelAnimationFrame(raf)
+          raf = window.requestAnimationFrame(() => ScrollTrigger.refresh())
+        }
+        ro = new ResizeObserver(refresh)
+        ro.observe(track)
       }
-      const ro = new ResizeObserver(refresh)
-      ro.observe(track)
 
       return () => {
         cancelAnimationFrame(raf)
-        ro.disconnect()
+        ro?.disconnect()
         mm.revert()
       }
     },
@@ -261,6 +268,7 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
                     fill
                     image={item?.image}
                     imgClassName="object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.04]"
+                    loading={index < 2 ? 'eager' : 'lazy'}
                     sizes="(max-width: 640px) 80vw, (max-width: 1024px) 58vw, 38vw"
                   />
                 </div>

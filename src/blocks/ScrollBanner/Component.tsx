@@ -71,10 +71,11 @@ export const ScrollBannerView: React.FC<ScrollBannerData & { className?: string 
             return
           }
 
+          const isMobile = window.innerWidth < 1024
           const intro = gsap.timeline({ defaults: { ease: 'expo.out' } })
 
           intro
-            .from('[data-media]', { duration: 1.6, scale: 1.14 }, 0)
+            .from('[data-media]', { duration: 1.6, scale: isMobile ? 1.04 : 1.14 }, 0)
             .from(
               '[data-word]',
               { duration: 1.05, opacity: 0, stagger: 0.07, yPercent: 120 },
@@ -83,16 +84,20 @@ export const ScrollBannerView: React.FC<ScrollBannerData & { className?: string 
             .from('[data-meta]', { duration: 0.9, opacity: 0, stagger: 0.1, y: 26 }, 0.55)
             .from('[data-cue]', { duration: 0.8, opacity: 0 }, 0.85)
 
-          gsap.to('[data-media]', {
-            ease: 'none',
-            scrollTrigger: {
-              end: 'bottom top',
-              scrub: true,
-              start: 'top top',
-              trigger: root.current,
-            },
-            yPercent: 16,
-          })
+          // Continuous transform of a full-screen hero photo is costly on
+          // low-spec phones; keep the parallax on desktop only.
+          if (!isMobile) {
+            gsap.to('[data-media]', {
+              ease: 'none',
+              scrollTrigger: {
+                end: 'bottom top',
+                scrub: true,
+                start: 'top top',
+                trigger: root.current,
+              },
+              yPercent: 16,
+            })
+          }
 
           gsap.to('[data-content]', {
             ease: 'none',
