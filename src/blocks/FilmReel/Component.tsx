@@ -212,15 +212,48 @@ export const FilmReelBlock: React.FC<Props> = ({
 
       // Mobile: native scroll-snap inside the projector window. Swiping over the
       // film is handled by the browser's compositor (zero GSAP pin/scrub and no
-      // video decoding during the swipe); scroll chains to the page at the
-      // start/end of the strip. All film styling (sprockets, vignette, grain)
-      // stays intact.
+      // video decoding during the swipe). At the first/last frame the inner
+      // scroll is handed off to the page so the user never gets stuck inside.
       const buildMobile = () => {
         const pad = frameEls[0]
           ? Math.max(0, filmWindow.clientHeight / 2 - frameEls[0].offsetHeight / 2)
           : 0
         gsap.set(track, { paddingTop: pad, paddingBottom: pad })
         measureFrames()
+
+        const atTop = () => filmWindow.scrollTop <= 2
+        const atBottom = () =>
+          filmWindow.scrollTop + filmWindow.clientHeight >= filmWindow.scrollHeight - 2
+
+        // Setting overflow-y to hidden removes the film from the scroll chain
+        // for that gesture (scrollTop is preserved), so the page scrolls instead.
+        // Re-enabled on touchend so the next gesture can scroll the film again.
+        const setInnerScroll = (enabled: boolean) => {
+          const wanted = enabled ? 'auto' : 'hidden'
+          if (filmWindow.style.overflowY !== wanted) filmWindow.style.overflowY = wanted
+        }
+
+        let touchStartY = 0
+        const onTouchStart = (event: TouchEvent) => {
+          touchStartY = event.touches[0]?.clientY ?? 0
+          // Default to allowing inner film scroll; touchmove will hand off at edges.
+          setInnerScroll(true)
+        }
+        const onTouchMove = (event: TouchEvent) => {
+          const delta = (event.touches[0]?.clientY ?? touchStartY) - touchStartY
+          // Finger moving down at the first frame, or up at the last frame,
+          // means the user has finished the film — let the page take over.
+          const outward = (atTop() && delta > 6) || (atBottom() && delta < -6)
+          setInnerScroll(!outward)
+        }
+        const onTouchEnd = () => {
+          // Restore film scrolling for the next gesture (e.g. user scrolls back in).
+          setInnerScroll(true)
+        }
+        const onWheel = (event: WheelEvent) => {
+          const outward = (atTop() && event.deltaY < 0) || (atBottom() && event.deltaY > 0)
+          setInnerScroll(!outward)
+        }
 
         const playCentered = () => {
           if (!clipEls.length || frameCenters.length === 0) return
@@ -238,11 +271,22 @@ export const FilmReelBlock: React.FC<Props> = ({
         }
 
         filmWindow.addEventListener('scroll', onScroll, { passive: true })
+        filmWindow.addEventListener('touchstart', onTouchStart, { passive: true })
+        filmWindow.addEventListener('touchmove', onTouchMove, { passive: true })
+        filmWindow.addEventListener('touchend', onTouchEnd, { passive: true })
+        filmWindow.addEventListener('touchcancel', onTouchEnd, { passive: true })
+        filmWindow.addEventListener('wheel', onWheel, { passive: true })
         activateVisible = schedulePlay
         if (isWindowVisible) activateVisible()
 
         return () => {
           filmWindow.removeEventListener('scroll', onScroll)
+          filmWindow.removeEventListener('touchstart', onTouchStart)
+          filmWindow.removeEventListener('touchmove', onTouchMove)
+          filmWindow.removeEventListener('touchend', onTouchEnd)
+          filmWindow.removeEventListener('touchcancel', onTouchEnd)
+          filmWindow.removeEventListener('wheel', onWheel)
+          filmWindow.style.overflowY = ''
           clearPlayTimer()
           pauseAll()
         }
