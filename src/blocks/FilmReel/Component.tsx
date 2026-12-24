@@ -150,6 +150,8 @@ export const FilmReelBlock: React.FC<Props> = ({
       const build = (pinned: boolean) => {
         if (travel() < 64) return
 
+        // Pin on both desktop and mobile so all frames are shown in sequence
+        // before scrolling continues. Mobile uses a shorter/smoother scrub.
         gsap.fromTo(
           track,
           { y: startY },
@@ -158,13 +160,13 @@ export const FilmReelBlock: React.FC<Props> = ({
             y: endY,
             scrollTrigger: {
               anticipatePin: 1,
-              end: pinned ? () => '+=' + travel() : 'bottom 30%',
+              end: () => '+=' + Math.max(travel(), window.innerHeight * (pinned ? 1 : 0.9)),
               invalidateOnRefresh: true,
               onRefresh: syncActive,
               onUpdate: syncActive,
-              pin: pinned ? grid : false,
-              scrub: pinned ? 0.8 : 1.2,
-              start: pinned ? 'center center' : 'top 85%',
+              pin: grid,
+              scrub: pinned ? 0.8 : 0.35,
+              start: 'center center',
               trigger: filmWindow,
             },
           },

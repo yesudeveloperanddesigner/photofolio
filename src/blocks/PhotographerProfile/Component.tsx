@@ -182,29 +182,69 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
 
       const buildMobile = () => {
         const imageEls = gsap.utils.toArray<HTMLElement>('[data-masonry]', section)
+        const eyebrow = section.querySelector<HTMLElement>('[data-about-text="eyebrow"]')
+        const headingEl = section.querySelector<HTMLElement>('[data-about-text="heading"]')
+        const bioEl = section.querySelector<HTMLElement>('[data-about-text="bio"]')
         gsap.set(gsap.utils.toArray('[data-caret]', section), { autoAlpha: 0 })
 
-        // Keep text visible on mobile (no typewriter) and use a light reveal.
-        gsap.from(imageEls, {
-          autoAlpha: 0,
-          duration: 0.8,
-          ease: 'power2.out',
-          stagger: 0.06,
-          y: 24,
+        // Mobile: keep the scattered -> organized effect, but without pinning
+        // (pinning causes scroll-stuck/jank on mobile browsers).
+        const gridRect = grid.getBoundingClientRect()
+        const centerX = gridRect.width / 2
+        const centerY = gridRect.height / 2
+        const count = imageEls.length || 1
+
+        imageEls.forEach((el, i) => {
+          const r = el.getBoundingClientRect()
+          const elCenterX = r.left - gridRect.left + r.width / 2
+          const elCenterY = r.top - gridRect.top + r.height / 2
+          const dx = centerX - elCenterX
+          const dy = centerY - elCenterY
+          const angle = (i / count) * Math.PI * 2 - Math.PI / 2
+          const radiusX = Math.min(gridRect.width * 0.18, 140)
+          const radiusY = Math.min(gridRect.height * 0.14, 110)
+          const jitterX = gsap.utils.random(-20, 20)
+          const jitterY = gsap.utils.random(-16, 16)
+
+          gsap.set(el, {
+            autoAlpha: 1,
+            rotation: gsap.utils.random(-10, 10),
+            scale: gsap.utils.random(0.9, 0.98),
+            x: dx + Math.cos(angle) * radiusX + jitterX,
+            y: dy + Math.sin(angle) * radiusY + jitterY,
+            zIndex: i + 1,
+          })
+        })
+
+        const tl = gsap.timeline({
+          defaults: { ease: 'power2.out' },
           scrollTrigger: {
-            start: 'top 85%',
+            end: 'bottom 70%',
+            invalidateOnRefresh: true,
+            scrub: 0.6,
+            start: 'top 80%',
             trigger: grid,
-            once: true,
           },
         })
 
-        const textEls = gsap.utils.toArray<HTMLElement>('[data-about-text]', section)
-        gsap.from(textEls, {
+        tl.to(imageEls, {
+          autoAlpha: 1,
+          duration: 1,
+          rotation: 0,
+          scale: 1,
+          stagger: { amount: 0.35, from: 'random' },
+          x: 0,
+          y: 0,
+          clearProps: 'zIndex',
+        })
+
+        // Light text reveal (no typewriter on mobile for performance/readability).
+        gsap.from([eyebrow, headingEl, bioEl].filter(Boolean), {
           autoAlpha: 0,
-          duration: 0.8,
+          duration: 0.7,
           ease: 'power2.out',
           stagger: 0.08,
-          y: 18,
+          y: 16,
           scrollTrigger: {
             start: 'top 85%',
             trigger: section,
@@ -213,7 +253,8 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
         })
       }
 
-      // Desktop pins the grid while the sequence plays; mobile gets lightweight reveals.
+      // Desktop pins the grid while the sequence plays; mobile gets the same
+      // visual effect without pinning (smoother scroll).
       mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', buildDesktop)
       mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', buildMobile)
 

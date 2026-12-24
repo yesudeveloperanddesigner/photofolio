@@ -203,13 +203,13 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
         })
       }
 
-      // Pinned horizontal scroll on desktop/tablet. On small phones, use native
-      // horizontal swipe (no pin/scrub) for smoothness and predictable touch behavior.
-      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 768px)', () => {
-        buildHorizontal(window.innerWidth >= 1024)
+      // Pinned horizontal scroll only on desktop. On mobile/tablet use native
+      // horizontal swipe (no pin/scrub) to avoid scroll-lock/"stuck" behavior.
+      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => {
+        buildHorizontal(true)
       })
 
-      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 767px)', () => {
+      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', () => {
         // Reset any transforms from previous desktop renders and keep native scroll.
         gsap.set(track, { clearProps: 'transform,overflowX,willChange' })
         gsap.set('[data-parallax]', { clearProps: 'transform,scale,willChange' })

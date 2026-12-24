@@ -82,6 +82,9 @@ export const PortfolioImage: React.FC<Props> = ({
 
   if (!src) return null
 
+  // Use a mobile-friendly default quality; full-quality originals were too heavy.
+  const quality = 78
+
   if (fill) {
     return (
       <NextImage
@@ -89,7 +92,7 @@ export const PortfolioImage: React.FC<Props> = ({
         className={cn('h-full w-full object-cover', imgClassName)}
         fill
         priority={priority}
-        quality={100}
+        quality={quality}
         sizes={sizes ?? '100vw'}
         src={src}
       />
@@ -102,7 +105,7 @@ export const PortfolioImage: React.FC<Props> = ({
       className={cn(imgClassName)}
       height={resolvedHeight ?? 1200}
       priority={priority}
-      quality={100}
+      quality={quality}
       sizes={sizes}
       src={src}
       width={resolvedWidth ?? 1600}
