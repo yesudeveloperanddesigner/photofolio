@@ -170,29 +170,32 @@ export const FilmReelBlock: React.FC<Props> = ({
           end: () => '+=' + (mobile ? Math.max(travel(), window.innerHeight * 0.6) : Math.max(travel(), window.innerHeight)),
           invalidateOnRefresh: true,
           onRefresh: (self) => {
-            if (!isWindowVisible) return
+            warmVideos()
             activate(indexFromProgress(self.progress))
           },
           onUpdate: (self) => {
-            if (!isWindowVisible) return
-            // While swiping fast, avoid video decode jank; play when it settles.
-            if (mobile && Math.abs(self.getVelocity()) > 350) {
-              pauseVideosOnly()
-              return
+            const idx = indexFromProgress(self.progress)
+            if (mobile) {
+              // Pause decoding during fast swipes, but always schedule playback so
+              // the current frame starts once scrolling settles (even if no more
+              // scroll updates fire).
+              if (Math.abs(self.getVelocity()) > 350) pauseVideosOnly()
+              scheduleActivate(idx)
+            } else {
+              activate(idx)
             }
-            if (mobile) scheduleActivate(indexFromProgress(self.progress))
-            else activate(indexFromProgress(self.progress))
           },
           // Pin the projector window on mobile so the reel is the foreground focus;
           // pin the whole grid on desktop to keep the layout aligned.
           pin: mobile ? filmWindow : grid,
           scrub: mobile ? true : 0.8,
           start: 'center center',
-          trigger: mobile ? filmWindow : filmWindow,
+          trigger: filmWindow,
         })
 
-        // Initial sync when already in view.
-        if (isWindowVisible) activate(indexFromProgress(st.progress))
+        // Initial sync.
+        warmVideos()
+        activate(indexFromProgress(st.progress))
 
         return () => {
           clearPlayTimer()
