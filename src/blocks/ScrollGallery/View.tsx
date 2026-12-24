@@ -34,7 +34,8 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
     () => {
       const track = trackRef.current
       const pin = pinRef.current
-      if (!track || !pin) return
+      const section = root.current
+      if (!track || !pin || !section) return
 
       // Avoid re-measuring (and jumping) when mobile browsers show/hide their
       // address bar, which changes the viewport height mid-scroll.
@@ -45,13 +46,14 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
       // Vertical reveal for the section header — motion only.
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.from('[data-reveal]', {
+          autoAlpha: 0,
           duration: 0.9,
           ease: 'expo.out',
-          opacity: 0,
           stagger: 0.08,
           scrollTrigger: {
             start: 'top 82%',
             trigger: root.current,
+            once: true,
           },
           y: 28,
         })
@@ -107,16 +109,13 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
         return points.sort((a, b) => a - b)
       }
 
-      // Pinned horizontal scroll, driven by vertical scroll at every viewport
-      // (mobile through desktop). Card widths stay responsive; only the motion
-      // model is shared. Reduced-motion users keep the native horizontal swipe
-      // because this block only runs when motion is allowed.
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const buildHorizontal = (isDesktop: boolean) => {
         // The track is the element being translated, so it must not clip its own
         // overflow or the later cards would never become visible. Clipping happens
         // on the section instead, and making the track visible also disables native
         // horizontal scrolling while the tween drives it.
         gsap.set(track, { overflowX: 'visible' })
+        gsap.set(track, { willChange: 'transform' })
 
         const scrollTween = gsap.fromTo(
           track,
@@ -129,15 +128,14 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
               end: () => '+=' + getMetrics().travel,
               invalidateOnRefresh: true,
               pin,
-                  scrub: 2,
+              scrub: isDesktop ? 1 : 0.6,
               // Pin once the gallery reaches the middle of the viewport so it
-              // stays vertically centred while the section is pinned, instead of
-              // parking against the top of the tall pinned scroll region.
+              // stays vertically centred while the section is pinned.
               start: 'center center',
               trigger: pin,
               snap: {
                 delay: 0.08,
-                duration: { max: 0.5, min: 0.25 },
+                duration: { max: 0.45, min: 0.2 },
                 ease: 'power2.out',
                 snapTo: (value: number) => {
                   const points = getSnapPoints()
@@ -154,25 +152,27 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
         const { startX } = getMetrics()
 
         gsap.utils.toArray<HTMLElement>('[data-item]').forEach((item) => {
-          const inner = item.querySelector('[data-parallax]')
+          const inner = item.querySelector<HTMLElement>('[data-parallax]')
 
           // Start offset to the right, then drift leftwards as the item enters.
-          // Scaled up slightly so the parallax never exposes the frame edge.
+          // Keep the scale smaller on mobile to reduce GPU/memory pressure.
           if (inner) {
-            gsap.set(inner, { scale: 1.28 })
+            const scale = isDesktop ? 1.18 : 1.08
+            const drift = isDesktop ? 10 : 6
+            gsap.set(inner, { scale, willChange: 'transform' })
             gsap.fromTo(
               inner,
-              { xPercent: 12 },
+              { xPercent: drift },
               {
                 ease: 'none',
                 scrollTrigger: {
                   containerAnimation: scrollTween,
                   end: 'right left',
-              scrub: 3,
+                  scrub: true,
                   start: 'left right',
                   trigger: item,
                 },
-                xPercent: -12,
+                xPercent: -drift,
               },
             )
           }
@@ -180,36 +180,54 @@ export const ScrollGalleryView: React.FC<Props> = ({ className, eyebrow, heading
           // Items already visible at the offset start stay visible; the rest
           // fade in from the right as they enter.
           const leftAtStart = item.offsetLeft - track.offsetLeft + startX
-          if (leftAtStart < window.innerWidth * 0.92) {
-            gsap.set(item, { opacity: 1 })
+          if (leftAtStart < window.innerWidth * 0.95) {
+            gsap.set(item, { autoAlpha: 1 })
             return
           }
 
           gsap.fromTo(
             item,
-            { opacity: 0 },
+            { autoAlpha: 0.15 },
             {
-              duration: 0.8,
-              ease: 'power3.out',
-              opacity: 1,
+              ease: 'none',
               scrollTrigger: {
                 containerAnimation: scrollTween,
-                start: 'left 92%',
-                toggleActions: 'play none none reverse',
+                end: 'left 70%',
+                scrub: true,
+                start: 'left 95%',
                 trigger: item,
               },
+              autoAlpha: 1,
             },
           )
         })
+      }
+
+      // Pinned horizontal scroll on desktop/tablet. On small phones, use native
+      // horizontal swipe (no pin/scrub) for smoothness and predictable touch behavior.
+      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 768px)', () => {
+        buildHorizontal(window.innerWidth >= 1024)
+      })
+
+      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 767px)', () => {
+        // Reset any transforms from previous desktop renders and keep native scroll.
+        gsap.set(track, { clearProps: 'transform,overflowX,willChange' })
+        gsap.set('[data-parallax]', { clearProps: 'transform,scale,willChange' })
+        gsap.set('[data-item]', { clearProps: 'opacity,visibility' })
       })
 
       // Keep the pin distance and snap points accurate when images load or the
       // number of cards changes.
-      const refresh = () => ScrollTrigger.refresh()
+      let raf = 0
+      const refresh = () => {
+        cancelAnimationFrame(raf)
+        raf = window.requestAnimationFrame(() => ScrollTrigger.refresh())
+      }
       const ro = new ResizeObserver(refresh)
       ro.observe(track)
 
       return () => {
+        cancelAnimationFrame(raf)
         ro.disconnect()
         mm.revert()
       }

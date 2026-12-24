@@ -53,6 +53,9 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
       const grid = gridRef.current
       if (!section || !grid) return
 
+      // Avoid jumpy refreshes when mobile browser chrome shows/hides.
+      ScrollTrigger.config({ ignoreMobileResize: true })
+
       const mm = gsap.matchMedia()
 
       // Reduce motion: leave the finished layout — full text, images in place.
@@ -65,8 +68,8 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
         })
       })
 
-      const build = (pinned: boolean) => {
-        const images = gsap.utils.toArray<HTMLElement>('[data-masonry]', section)
+      const buildDesktop = () => {
+        const imageEls = gsap.utils.toArray<HTMLElement>('[data-masonry]', section)
         const eyebrow = section.querySelector<HTMLElement>('[data-about-text="eyebrow"]')
         const headingEl = section.querySelector<HTMLElement>('[data-about-text="heading"]')
         const bioEl = section.querySelector<HTMLElement>('[data-about-text="bio"]')
@@ -89,23 +92,7 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
           if (parent) gsap.set(parent, { minHeight: parent.offsetHeight })
           gsap.set(el, { text: '' })
         })
-        // Ensure text remains visible
-        gsap.set('[data-about-text]', { opacity: 1, visibility: 'visible' })
-
-        // On mobile, avoid clearing text (prevents disappearing)
-        if (!pinned) {
-          gsap.set(gsap.utils.toArray('[data-caret]', section), { autoAlpha: 0 })
-          gsap.set('[data-about-text]', { text: '' })
-          if (eyebrow) gsap.set(eyebrow, { text: copy.eyebrow })
-          if (headingEl) gsap.set(headingEl, { text: copy.heading })
-          if (bioEl) gsap.set(bioEl, { text: copy.bio })
-          gsap.utils.toArray<HTMLElement>('[data-about-text]', section).forEach((el) => {
-            const parent = el.parentElement
-            if (parent) gsap.set(parent, { clearProps: 'min-height' })
-          })
-          return
-        }
-
+        gsap.set('[data-about-text]', { autoAlpha: 1 })
         gsap.set(gsap.utils.toArray('[data-caret]', section), { autoAlpha: 0 })
 
         // Start as a scattered pile of photos in the middle (like photos on a table),
@@ -113,9 +100,9 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
         const gridRect = grid.getBoundingClientRect()
         const centerX = gridRect.width / 2
         const centerY = gridRect.height / 2
-        const count = images.length || 1
+        const count = imageEls.length || 1
 
-        images.forEach((el, i) => {
+        imageEls.forEach((el, i) => {
           const r = el.getBoundingClientRect()
           const elCenterX = r.left - gridRect.left + r.width / 2
           const elCenterY = r.top - gridRect.top + r.height / 2
@@ -130,7 +117,7 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
           const jitterY = gsap.utils.random(-28, 28)
 
           gsap.set(el, {
-            opacity: 1,
+            autoAlpha: 1,
             rotation: gsap.utils.random(-18, 18),
             scale: gsap.utils.random(0.86, 0.98),
             x: dx + Math.cos(angle) * radiusX + jitterX,
@@ -141,26 +128,26 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
 
         const tl = gsap.timeline({
           defaults: { ease: 'none' },
-            scrollTrigger: {
-              anticipatePin: 1,
-              end: pinned ? '+=' + Math.round(window.innerHeight * 1.6) : 'bottom 75%',
-              invalidateOnRefresh: true,
-              pin: pinned ? grid : false,
-              scrub: pinned ? true : 3,
-              // Pin once the grid reaches the middle of the viewport so the copy
-              // and images stay vertically centred while the sequence plays.
-              start: pinned ? 'center center' : 'top 85%',
-              trigger: grid,
-            },
+          scrollTrigger: {
+            anticipatePin: 1,
+            end: '+=' + Math.round(window.innerHeight * 1.6),
+            invalidateOnRefresh: true,
+            pin: grid,
+            scrub: 1,
+            // Pin once the grid reaches the middle of the viewport so the copy
+            // and images stay vertically centred while the sequence plays.
+            start: 'center center',
+            trigger: grid,
+          },
         })
 
         // Images start as a scattered pile in the middle, then settle into place.
         tl.to(
-          images,
+          imageEls,
           {
             duration: 1.6,
             ease: 'power3.out',
-            opacity: 1,
+            autoAlpha: 1,
             rotation: 0,
             scale: 1,
             stagger: { amount: 0.5, from: 'random' },
@@ -187,19 +174,48 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
         type(eyebrow, carets.eyebrow, copy.eyebrow, 0.45, 0.3)
         type(headingEl, carets.heading, copy.heading, 0.85, 1.05)
         type(bioEl, carets.bio, copy.bio, 1.95, 1.8)
-        // Restore text visibility after timeline completes (safety)
-        tl.set('[data-about-text]', { opacity: 1, text: '' })
+        tl.set('[data-about-text]', { autoAlpha: 1 })
         tl.set(eyebrow, { text: copy.eyebrow })
         tl.set(headingEl, { text: copy.heading })
         tl.set(bioEl, { text: copy.bio })
       }
 
-      // Desktop pins the grid while the sequence plays; smaller screens scrub it
-      // as the section passes through the viewport (no pinning to clip the stack).
-      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => build(true))
-      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', () => build(false))
-      // Also ensure smoother mobile experience
-      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 767px)', () => build(false))
+      const buildMobile = () => {
+        const imageEls = gsap.utils.toArray<HTMLElement>('[data-masonry]', section)
+        gsap.set(gsap.utils.toArray('[data-caret]', section), { autoAlpha: 0 })
+
+        // Keep text visible on mobile (no typewriter) and use a light reveal.
+        gsap.from(imageEls, {
+          autoAlpha: 0,
+          duration: 0.8,
+          ease: 'power2.out',
+          stagger: 0.06,
+          y: 24,
+          scrollTrigger: {
+            start: 'top 85%',
+            trigger: grid,
+            once: true,
+          },
+        })
+
+        const textEls = gsap.utils.toArray<HTMLElement>('[data-about-text]', section)
+        gsap.from(textEls, {
+          autoAlpha: 0,
+          duration: 0.8,
+          ease: 'power2.out',
+          stagger: 0.08,
+          y: 18,
+          scrollTrigger: {
+            start: 'top 85%',
+            trigger: section,
+            once: true,
+          },
+        })
+      }
+
+      // Desktop pins the grid while the sequence plays; mobile gets lightweight reveals.
+      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', buildDesktop)
+      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', buildMobile)
 
       return () => mm.revert()
     },

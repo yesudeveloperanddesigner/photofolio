@@ -119,9 +119,7 @@ export const FilmReelBlock: React.FC<Props> = ({
           if (started) {
             started.catch((error: DOMException) => {
               if (error?.name === 'AbortError') return
-              clip.load()
-              const retry = clip.play()
-              if (retry) retry.catch(() => {})
+              // Avoid forcing a full reload loop on mobile when autoplay is blocked.
             })
           }
         })
@@ -165,7 +163,7 @@ export const FilmReelBlock: React.FC<Props> = ({
               onRefresh: syncActive,
               onUpdate: syncActive,
               pin: pinned ? grid : false,
-              scrub: pinned ? true : 3,
+              scrub: pinned ? 0.8 : 1.2,
               start: pinned ? 'center center' : 'top 85%',
               trigger: filmWindow,
             },
@@ -186,9 +184,11 @@ export const FilmReelBlock: React.FC<Props> = ({
         if (visibility.isActive) syncActive()
 
         // Projector flicker: the grain jumps a frame every few ticks.
+        // Skip on small screens to reduce paint cost.
         const grain = section.querySelector<HTMLElement>('[data-grain]')
-        if (grain) {
-          gsap.to(grain, {
+        let grainTween: gsap.core.Tween | undefined
+        if (grain && window.innerWidth >= 768) {
+          grainTween = gsap.to(grain, {
             backgroundPosition: '0px 180px',
             duration: 1.1,
             ease: 'steps(3)',
@@ -198,18 +198,22 @@ export const FilmReelBlock: React.FC<Props> = ({
 
         // Right-hand column copy reveals as the section scrolls in.
         gsap.from('[data-reveal]', {
+          autoAlpha: 0,
           duration: 0.9,
           ease: 'expo.out',
-          opacity: 0,
           stagger: 0.08,
           scrollTrigger: {
             start: 'top 82%',
             trigger: section,
+            once: true,
           },
           y: 28,
         })
 
-        return () => pauseAll()
+        return () => {
+          grainTween?.kill()
+          pauseAll()
+        }
       })
 
       // Desktop threads the film while the section holds still; smaller
