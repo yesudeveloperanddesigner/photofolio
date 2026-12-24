@@ -92,21 +92,37 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
           if (parent) gsap.set(parent, { minHeight: parent.offsetHeight })
           gsap.set(el, { text: '' })
         })
-        // Ensure text remains visible
-        gsap.set('[data-about-text]', { opacity: 1, visibility: 'visible' })
+        gsap.set('[data-about-text]', { autoAlpha: 1 })
         gsap.set(gsap.utils.toArray('[data-caret]', section), { autoAlpha: 0 })
 
-        // Scatter the images into a mess; desktop spreads them left over the copy.
-        const w = section.clientWidth
-        const h = section.clientHeight
+        // Start as a scattered stack of photos in the middle (like photos on a
+        // table), then animate them into their final masonry slots.
+        const gridRect = grid.getBoundingClientRect()
+        const centerX = gridRect.width / 2
+        const centerY = gridRect.height / 2
+        const count = imageEls.length || 1
 
-        imageEls.forEach((el) => {
+        imageEls.forEach((el, i) => {
+          const r = el.getBoundingClientRect()
+          const elCenterX = r.left - gridRect.left + r.width / 2
+          const elCenterY = r.top - gridRect.top + r.height / 2
+          const dx = centerX - elCenterX
+          const dy = centerY - elCenterY
+
+          // Spread photos around the center with visible gaps, like photos laid out on a table.
+          const angle = (i / count) * Math.PI * 2 - Math.PI / 2
+          const radiusX = Math.min(gridRect.width * 0.22, 320)
+          const radiusY = Math.min(gridRect.height * 0.2, 220)
+          const jitterX = gsap.utils.random(-35, 35)
+          const jitterY = gsap.utils.random(-28, 28)
+
           gsap.set(el, {
-            opacity: gsap.utils.random(0.35, 1),
-            rotation: gsap.utils.random(-28, 28),
-            scale: gsap.utils.random(0.55, 1.15),
-            x: gsap.utils.random(-w * 0.55, -w * 0.02),
-            y: gsap.utils.random(-h * 0.2, h * 0.2),
+            autoAlpha: 1,
+            rotation: gsap.utils.random(-18, 18),
+            scale: gsap.utils.random(0.86, 0.98),
+            x: dx + Math.cos(angle) * radiusX + jitterX,
+            y: dy + Math.sin(angle) * radiusY + jitterY,
+            zIndex: i + 1,
           })
         })
 
@@ -117,7 +133,7 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
             end: '+=' + Math.round(window.innerHeight * 1.6),
             invalidateOnRefresh: true,
             pin: grid,
-            scrub: true,
+            scrub: 1,
             // Pin once the grid reaches the middle of the viewport so the copy
             // and images stay vertically centred while the sequence plays.
             start: 'center center',
@@ -125,18 +141,19 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
           },
         })
 
-        // Images fly from the mess into their slots on the right.
+        // Images start as a scattered stack in the middle, then settle into place.
         tl.to(
           imageEls,
           {
-            duration: 1.5,
+            duration: 1.6,
             ease: 'power3.out',
-            opacity: 1,
+            autoAlpha: 1,
             rotation: 0,
             scale: 1,
-            stagger: 0.08,
+            stagger: { amount: 0.5, from: 'random' },
             x: 0,
             y: 0,
+            clearProps: 'zIndex',
           },
           0,
         )
@@ -157,8 +174,7 @@ export const PhotographerProfileBlock: React.FC<Props> = ({
         type(eyebrow, carets.eyebrow, copy.eyebrow, 0.45, 0.3)
         type(headingEl, carets.heading, copy.heading, 0.85, 1.05)
         type(bioEl, carets.bio, copy.bio, 1.95, 1.8)
-        // Restore text visibility after timeline completes (safety)
-        tl.set('[data-about-text]', { opacity: 1, text: '' })
+        tl.set('[data-about-text]', { autoAlpha: 1 })
         tl.set(eyebrow, { text: copy.eyebrow })
         tl.set(headingEl, { text: copy.heading })
         tl.set(bioEl, { text: copy.bio })

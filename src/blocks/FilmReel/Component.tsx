@@ -70,9 +70,7 @@ export const FilmReelBlock: React.FC<Props> = ({
 
       const centerOf = (el: HTMLElement) => el.offsetTop + el.offsetHeight / 2
 
-      // Thread the strip so the first frame starts centred in the projector
-      // window and the last frame ends centred, letting every clip take its
-      // turn at the middle of the window.
+      // Desktop threading: first frame starts centred, last frame ends centred.
       const startY = () =>
         frameEls[0] ? filmWindow.clientHeight / 2 - centerOf(frameEls[0]) : 0
       const endY = () =>
@@ -81,19 +79,19 @@ export const FilmReelBlock: React.FC<Props> = ({
           : -Math.max(0, track.offsetHeight - filmWindow.clientHeight)
       const travel = () => Math.max(0, startY() - endY())
 
-      // Keep the pin distances stable when mobile browsers chrome
-      // (address bar) changes the viewport mid-scroll.
+      // Keep pin distances stable when mobile browser chrome shows/hides.
       ScrollTrigger.config({ ignoreMobileResize: true })
 
       const mm = gsap.matchMedia()
 
-      // Reduced motion: the film stays still and the clips stay paused.
       mm.add('(prefers-reduced-motion: reduce)', () => {
         clipEls.forEach((clip) => clip.pause())
       })
 
       let activeIndex = -1
       let playTimer: number | undefined
+      let isWindowVisible = false
+      let activateVisible: () => void = () => {}
 
       const clearPlayTimer = () => {
         if (playTimer !== undefined) window.clearTimeout(playTimer)
@@ -109,6 +107,14 @@ export const FilmReelBlock: React.FC<Props> = ({
           clip.style.opacity = ''
           clip.preload = 'none'
         })
+      }
+
+      // Cheap pause during mobile swipes: no class/style writes per scroll tick.
+      const pauseVideosOnly = () => {
+        clearPlayTimer()
+        if (activeIndex === -1) return
+        activeIndex = -1
+        clipEls.forEach((clip) => clip.pause())
       }
 
       // Only one clip plays at a time: the frame sitting at the middle of the
@@ -149,52 +155,34 @@ export const FilmReelBlock: React.FC<Props> = ({
       // update forces layout recalculation and stutters on low-spec phones.
       let frameCenters: number[] = []
       const measureFrames = () => {
-        frameCenters = frameEls.map((frame) => frame.offsetTop + frame.offsetHeight / 2)
+        frameCenters = frameEls.map(centerOf)
       }
       measureFrames()
 
-      const syncActive = (self?: ScrollTrigger, isMobile = false, isDesktop = true) => {
-        if (!clipEls.length || frameCenters.length === 0) return
-
-        // A track point p appears at p + y in the window; find the frame whose
-        // centre lands closest to the window's vertical middle.
-        const y = Number(gsap.getProperty(track, 'y')) || 0
-        const center = filmWindow.clientHeight / 2
+      const closestFrame = (center: number) => {
         let best = 0
         let bestDist = Infinity
-
         frameCenters.forEach((frameCenter, i) => {
-          const dist = Math.abs(frameCenter + y - center)
+          const dist = Math.abs(frameCenter - center)
           if (dist < bestDist) {
             bestDist = dist
             best = i
           }
         })
-
-        if (isMobile) {
-          // While swiping quickly, pause decoding so the film strip stays on
-          // the compositor; start the centred clip once the swipe settles.
-          if (self && Math.abs(self.getVelocity()) > 500) {
-            clearPlayTimer()
-            if (activeIndex !== -1) pauseAll()
-            return
-          }
-          clearPlayTimer()
-          playTimer = window.setTimeout(() => setActive(best, true), 110)
-          return
-        }
-
-        clearPlayTimer()
-        setActive(best, !isDesktop)
+        return best
       }
 
-      const build = (isDesktop: boolean) => {
+      // Desktop: pinned vertical film threading driven by page scroll.
+      const buildDesktop = () => {
         if (travel() < 64) return
 
-        // While the projector is in the foreground, swiping is dedicated to
-        // threading the film 1:1. On mobile pin just the film window (not the
-        // whole grid) and end at the exact travel distance so normal page
-        // scrolling resumes cleanly at both ends.
+        const syncDesktop = () => {
+          if (!clipEls.length || frameCenters.length === 0) return
+          // A track point p appears at p + y in the window.
+          const y = Number(gsap.getProperty(track, 'y')) || 0
+          setActive(closestFrame(y + filmWindow.clientHeight / 2), false)
+        }
+
         gsap.fromTo(
           track,
           { y: startY },
@@ -202,35 +190,78 @@ export const FilmReelBlock: React.FC<Props> = ({
             ease: 'none',
             y: endY,
             scrollTrigger: {
-              anticipatePin: isDesktop ? 1 : 0,
-              end: () => '+=' + (isDesktop ? Math.max(travel(), window.innerHeight) : travel()),
+              anticipatePin: 1,
+              end: () => '+=' + Math.max(travel(), window.innerHeight),
               invalidateOnRefresh: true,
               onRefresh: () => {
                 measureFrames()
-                syncActive(undefined, !isDesktop, isDesktop)
+                syncDesktop()
               },
-              onUpdate: (self) => syncActive(self, !isDesktop, isDesktop),
-              pin: isDesktop ? grid : filmWindow,
-              scrub: isDesktop ? 0.8 : true,
+              onUpdate: syncDesktop,
+              pin: grid,
+              scrub: 0.8,
               start: 'center center',
               trigger: filmWindow,
             },
           },
         )
+
+        activateVisible = syncDesktop
+        if (isWindowVisible) activateVisible()
+      }
+
+      // Mobile: native scroll-snap inside the projector window. Swiping over the
+      // film is handled by the browser's compositor (zero GSAP pin/scrub and no
+      // video decoding during the swipe); scroll chains to the page at the
+      // start/end of the strip. All film styling (sprockets, vignette, grain)
+      // stays intact.
+      const buildMobile = () => {
+        const pad = frameEls[0]
+          ? Math.max(0, filmWindow.clientHeight / 2 - frameEls[0].offsetHeight / 2)
+          : 0
+        gsap.set(track, { paddingTop: pad, paddingBottom: pad })
+        measureFrames()
+
+        const playCentered = () => {
+          if (!clipEls.length || frameCenters.length === 0) return
+          setActive(closestFrame(filmWindow.scrollTop + filmWindow.clientHeight / 2), true)
+        }
+
+        const schedulePlay = () => {
+          clearPlayTimer()
+          playTimer = window.setTimeout(playCentered, 140)
+        }
+
+        const onScroll = () => {
+          pauseVideosOnly()
+          schedulePlay()
+        }
+
+        filmWindow.addEventListener('scroll', onScroll, { passive: true })
+        activateVisible = schedulePlay
+        if (isWindowVisible) activateVisible()
+
+        return () => {
+          filmWindow.removeEventListener('scroll', onScroll)
+          clearPlayTimer()
+          pauseAll()
+        }
       }
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // Only decode clips while the projector is on screen, then keep the
-        // frame at the middle of the window playing.
-        const isMobile = window.innerWidth < 1024
+        // Only decode clips while the projector is on screen.
         const visibility = ScrollTrigger.create({
           end: 'bottom 10%',
-          onToggle: (self) => (self.isActive ? syncActive(undefined, isMobile, !isMobile) : pauseAll()),
+          onToggle: (self) => {
+            isWindowVisible = self.isActive
+            if (self.isActive) activateVisible()
+            else pauseAll()
+          },
           start: 'top 90%',
           trigger: filmWindow,
         })
 
-        if (visibility.isActive) syncActive(undefined, isMobile, !isMobile)
+        isWindowVisible = visibility.isActive
 
         // Projector flicker: the grain jumps a frame every few ticks.
         // Skip on small screens to reduce paint cost.
@@ -265,10 +296,9 @@ export const FilmReelBlock: React.FC<Props> = ({
         }
       })
 
-      // Both viewports pin the projector and thread the film; mobile scrubs
-      // 1:1 with no smoothing delay for smoother touch scrolling.
-      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => build(true))
-      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', () => build(false))
+      // Desktop keeps the pinned film reel; mobile uses native scroll-snap.
+      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', buildDesktop)
+      mm.add('(prefers-reduced-motion: no-preference) and (max-width: 1023px)', buildMobile)
 
       return () => mm.revert()
     },
@@ -287,36 +317,40 @@ export const FilmReelBlock: React.FC<Props> = ({
       <div className="container">
         <div className="grid gap-12 lg:grid-cols-12 lg:items-center lg:gap-16" ref={gridRef}>
           <div className="lg:col-span-6">
-            <div
-              className="relative mx-auto aspect-[3/4] w-full max-w-[480px] overflow-hidden bg-neutral-950"
-              ref={windowRef}
-            >
-              {/* The film strip: frames threaded between two rows of sprocket holes. */}
+            <div className="relative mx-auto aspect-[3/4] w-full max-w-[480px] overflow-hidden bg-neutral-950">
+              {/* Mobile scrolls this inner window natively; the overlays below
+                  stay fixed over the projector frame. */}
               <div
-                className="absolute inset-x-0 top-0 flex flex-col gap-5 px-[13%] py-10 md:gap-6"
-                data-film-track
-                ref={trackRef}
+                className="relative h-full w-full max-lg:snap-y max-lg:snap-mandatory max-lg:overflow-y-auto max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden"
+                ref={windowRef}
               >
-                {clips.map((clip, index) => (
-                  <figure
-                    className="relative aspect-[3/2] shrink-0 overflow-hidden rounded-[3px] bg-neutral-800 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
-                    data-frame
-                    key={clip.id ?? index}
-                  >
-                    <video
-                      className="h-full w-full object-cover grayscale transition-[filter] duration-700 ease-out max-lg:transition-none"
-                      data-clip
-                      loop
-                      muted
-                      playsInline
-                      preload="none"
-                      src={clip.src}
-                    />
-                    <span className="pointer-events-none absolute bottom-2 left-2 rounded-[2px] bg-neutral-950/60 px-1.5 py-0.5 text-[0.55rem] tabular-nums tracking-[0.25em] text-white/75">
-                      {String(index + 1).padStart(2, '0')} / {total}
-                    </span>
-                  </figure>
-                ))}
+                {/* The film strip: frames threaded between two rows of sprocket holes. */}
+                <div
+                  className="absolute inset-x-0 top-0 flex flex-col gap-5 px-[13%] py-10 md:gap-6 max-lg:relative max-lg:inset-auto"
+                  data-film-track
+                  ref={trackRef}
+                >
+                  {clips.map((clip, index) => (
+                    <figure
+                      className="relative aspect-[3/2] shrink-0 overflow-hidden rounded-[3px] bg-neutral-800 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] max-lg:snap-center"
+                      data-frame
+                      key={clip.id ?? index}
+                    >
+                      <video
+                        className="h-full w-full object-cover grayscale transition-[filter] duration-700 ease-out max-lg:transition-none"
+                        data-clip
+                        loop
+                        muted
+                        playsInline
+                        preload="none"
+                        src={clip.src}
+                      />
+                      <span className="pointer-events-none absolute bottom-2 left-2 rounded-[2px] bg-neutral-950/60 px-1.5 py-0.5 text-[0.55rem] tabular-nums tracking-[0.25em] text-white/75">
+                        {String(index + 1).padStart(2, '0')} / {total}
+                      </span>
+                    </figure>
+                  ))}
+                </div>
               </div>
 
               {/* Sprocket holes along both edges of the film. */}
