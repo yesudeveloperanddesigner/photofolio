@@ -1,6 +1,28 @@
 import type { GlobalConfig } from 'payload'
 
+import { paletteOptions } from '@/utilities/siteTheme'
 import { revalidateSettings } from './hooks/revalidateSettings'
+
+const hexColorPattern = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+
+const validateHexColor = (value: null | string | undefined) => {
+  if (!value) return true
+  return hexColorPattern.test(value) || 'Use a hex colour like #FAF8F4, or leave empty.'
+}
+
+const colorOverrideField = (name: string, label: string, description?: string) =>
+  ({
+    name,
+    type: 'text',
+    label,
+    validate: validateHexColor,
+    admin: {
+      description,
+      components: {
+        Field: '@/components/Admin/ColorPickerField#ColorPickerField',
+      },
+    },
+  }) as const
 
 /**
  * Site-wide settings that editors control from the admin dashboard.
@@ -14,7 +36,8 @@ export const Settings: GlobalConfig = {
   },
   admin: {
     group: 'Website',
-    description: 'Change your website name, logo, contact details, SEO, home banner, and footer here.',
+    description:
+      'Change your website name, logo, colours, contact details, SEO, home banner, and footer here.',
   },
   fields: [
     {
@@ -59,7 +82,7 @@ export const Settings: GlobalConfig = {
               type: 'upload',
               relationTo: 'media',
               admin: {
-                description: 'Optional logo used on dark backgrounds (header/footer in dark mode).',
+                description: 'Legacy alternate logo. Only used if no primary logo is uploaded.',
               },
             },
             {
@@ -76,6 +99,87 @@ export const Settings: GlobalConfig = {
               admin: {
                 description: 'Optional favicon override.',
               },
+            },
+          ],
+        },
+        {
+          label: 'Appearance',
+          fields: [
+            {
+              name: 'appearance',
+              type: 'group',
+              label: false,
+              admin: {
+                hideGutter: true,
+              },
+              fields: [
+                {
+                  name: 'palette',
+                  type: 'select',
+                  label: 'Colour palette',
+                  defaultValue: 'ivory',
+                  options: paletteOptions,
+                  admin: {
+                    description:
+                      'Choose a light colour palette for the whole site. Every preset keeps the site in light mode.',
+                  },
+                },
+                {
+                  type: 'collapsible',
+                  label: 'Custom colour overrides (optional)',
+                  admin: {
+                    initCollapsed: false,
+                  },
+                  fields: [
+                    {
+                      type: 'row',
+                      fields: [
+                        colorOverrideField(
+                          'pageBackground',
+                          'Page background',
+                          'Leave empty to use the palette colour.',
+                        ),
+                        colorOverrideField('fontColor', 'Font colour'),
+                      ],
+                    },
+                    {
+                      type: 'row',
+                      fields: [
+                        colorOverrideField('mutedColor', 'Muted / secondary text'),
+                        colorOverrideField('accentColor', 'Accent (buttons, links, icons)'),
+                      ],
+                    },
+                    {
+                      type: 'row',
+                      fields: [
+                        colorOverrideField(
+                          'headerText',
+                          'Navbar text',
+                          'Leave empty to use white over hero images and the palette text colour elsewhere.',
+                        ),
+                      ],
+                    },
+                    {
+                      type: 'row',
+                      fields: [
+                        colorOverrideField('footerBackground', 'Footer background'),
+                        colorOverrideField(
+                          'footerText',
+                          'Footer text',
+                          'Leave empty to pick a readable colour automatically.',
+                        ),
+                      ],
+                    },
+                    {
+                      type: 'row',
+                      fields: [
+                        colorOverrideField('surfaceColor', 'Cards / surface background'),
+                        colorOverrideField('borderColor', 'Borders'),
+                      ],
+                    },
+                  ],
+                },
+              ],
             },
           ],
         },

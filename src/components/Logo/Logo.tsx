@@ -42,37 +42,24 @@ export const Logo = (props: Props) => {
   const priority = priorityFromProps || 'low'
   const label = siteName || ''
 
-  const lightUrl = resolveUrl(logo)
-  const darkUrl = resolveUrl(logoDark)
+  // Light theme only: use the primary logo, falling back to the legacy dark
+  // logo asset when no primary logo has been uploaded.
+  const logoUrl = resolveUrl(logo) || resolveUrl(logoDark)
+  const logoResource = resolveUrl(logo) ? logo : logoDark
 
   const imageClassName = clsx('h-8 w-auto max-w-[11rem] object-contain', className)
 
-  if (lightUrl || darkUrl) {
+  if (logoUrl) {
     return (
-      <>
-        {lightUrl && (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            alt={resolveAlt(logo, label || 'Logo')}
-            className={clsx(imageClassName, darkUrl && 'dark:hidden')}
-            decoding="async"
-            fetchPriority={priority}
-            loading={loading}
-            src={lightUrl}
-          />
-        )}
-        {darkUrl && (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            alt={resolveAlt(logoDark, label || 'Logo')}
-            className={clsx(imageClassName, lightUrl && 'hidden dark:block')}
-            decoding="async"
-            fetchPriority={priority}
-            loading={loading}
-            src={darkUrl}
-          />
-        )}
-      </>
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        alt={resolveAlt(logoResource, label || 'Logo')}
+        className={imageClassName}
+        decoding="async"
+        fetchPriority={priority}
+        loading={loading}
+        src={logoUrl}
+      />
     )
   }
 
@@ -82,10 +69,7 @@ export const Logo = (props: Props) => {
 
   return (
     <span
-      className={clsx(
-        'text-lg font-medium tracking-[-0.02em] text-foreground',
-        className,
-      )}
+      className={clsx('text-lg font-medium tracking-[-0.02em] text-current', className)}
     >
       {text}
     </span>

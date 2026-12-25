@@ -20,7 +20,14 @@ export const HeaderNav: React.FC<Props> = ({ cta, data, showSearch = true }) => 
   return (
     <nav className="flex items-center gap-3">
       {navItems.map(({ link }, i) => {
-        return <CMSLink key={i} {...link} appearance="link" />
+        return (
+          <CMSLink
+            key={i}
+            {...link}
+            appearance="inline"
+            className="link-underline text-current"
+          />
+        )
       })}
       {cta?.label && cta?.url && (
         <CMSLink
@@ -35,7 +42,7 @@ export const HeaderNav: React.FC<Props> = ({ cta, data, showSearch = true }) => 
       {showSearch && (
         <Link href="/search">
           <span className="sr-only">Search</span>
-          <SearchIcon className="w-5 text-primary" />
+          <SearchIcon className="w-5 text-current" />
         </Link>
       )}
     </nav>

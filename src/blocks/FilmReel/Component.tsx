@@ -23,9 +23,9 @@ type ResolvedClip = {
   src: string
 }
 
-// A single sprocket hole, tiled down both edges of the film strip.
+// A single sprocket hole, tiled down both edges of the portrait film strip.
 const SPROCKET_HOLES =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='40' viewBox='0 0 28 40'%3E%3Crect x='6' y='6' width='16' height='28' rx='4' fill='%23f2efe6' fill-opacity='0.85'/%3E%3C/svg%3E\")"
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='40' viewBox='0 0 28 40'%3E%3Crect x='6' y='6' width='16' height='28' rx='5' fill='%23f2efe6' fill-opacity='0.72'/%3E%3C/svg%3E\")"
 
 // Fractal noise tile used as the projected film grain.
 const FILM_GRAIN =
@@ -267,69 +267,81 @@ export const FilmReelBlock: React.FC<Props> = ({
       <div className="container">
         <div className="grid gap-12 lg:grid-cols-12 lg:items-center lg:gap-16" ref={gridRef}>
           <div className="lg:col-span-6">
-            <div
-              className="relative mx-auto aspect-[3/4] w-full max-w-[480px] overflow-hidden bg-neutral-950"
-              ref={windowRef}
-            >
-              {/* The film strip: frames threaded between two rows of sprocket holes. */}
+            <div className="relative mx-auto w-full max-w-[560px]">
+              {/* Soft, out-of-focus halo so the film frame sits on a blurred backdrop. */}
               <div
-                className="absolute inset-x-0 top-0 flex flex-col gap-5 px-[13%] py-10 md:gap-6"
-                data-film-track
-                ref={trackRef}
+                aria-hidden
+                className="pointer-events-none absolute -inset-5 rounded-[2.5rem] bg-black/15 blur-3xl"
+              />
+
+              {/* One old 35mm film frame: translucent black film base, sprocket
+                  holes down both edges, and a softly blurred see-through backing. */}
+              <div
+                className="relative aspect-[3/4] w-full overflow-hidden rounded-[8px] bg-neutral-950/30 shadow-[0_30px_70px_-25px_rgba(0,0,0,0.4)] ring-1 ring-white/10 backdrop-blur-sm"
+                ref={windowRef}
               >
-                {clips.map((clip, index) => (
-                  <figure
-                    className="relative aspect-[3/2] shrink-0 overflow-hidden rounded-[3px] bg-neutral-800 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
-                    data-frame
-                    key={clip.id ?? index}
-                  >
-                    <video
-                      className="h-full w-full object-cover grayscale transition-[filter] duration-700 ease-out max-lg:transition-none max-lg:[filter:none]"
-                      data-clip
-                      loop
-                      muted
-                      playsInline
-                      preload="metadata"
-                      src={clip.src}
-                    />
-                    <span className="pointer-events-none absolute bottom-2 left-2 rounded-[2px] bg-neutral-950/60 px-1.5 py-0.5 text-[0.55rem] tabular-nums tracking-[0.25em] text-white/75">
-                      {String(index + 1).padStart(2, '0')} / {total}
-                    </span>
-                  </figure>
-                ))}
+                {/* The film strip: frames threaded vertically between the side sprocket rails. */}
+                <div
+                  className="absolute inset-x-0 top-0 flex flex-col gap-5 px-[13%] py-10 md:gap-6"
+                  data-film-track
+                  ref={trackRef}
+                >
+                  {clips.map((clip, index) => (
+                    <figure
+                      className="relative aspect-[3/2] w-full shrink-0 overflow-hidden rounded-[2px] bg-black/15 shadow-[0_0_0_1px_rgba(255,255,255,0.08)]"
+                      data-frame
+                      key={clip.id ?? index}
+                    >
+                      <video
+                        className="h-full w-full object-cover grayscale transition-[filter] duration-700 ease-out max-lg:transition-none max-lg:[filter:none]"
+                        data-clip
+                        loop
+                        muted
+                        playsInline
+                        preload="metadata"
+                        src={clip.src}
+                      />
+                      <span className="pointer-events-none absolute bottom-2 left-2 rounded-[2px] bg-black/45 px-1.5 py-0.5 text-[0.55rem] tabular-nums tracking-[0.25em] text-white/80">
+                        {String(index + 1).padStart(2, '0')} / {total}
+                      </span>
+                    </figure>
+                  ))}
+                </div>
+
+                {/* Sprocket rails down both edges of the portrait film strip. */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-[3.5%] z-10 w-[7%]"
+                  style={{
+                    backgroundImage: SPROCKET_HOLES,
+                    backgroundPosition: 'center',
+                    backgroundRepeat: 'repeat-y',
+                    backgroundSize: '100% 40px',
+                  }}
+                />
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 right-[3.5%] z-10 w-[7%]"
+                  style={{
+                    backgroundImage: SPROCKET_HOLES,
+                    backgroundPosition: 'center',
+                    backgroundRepeat: 'repeat-y',
+                    backgroundSize: '100% 40px',
+                  }}
+                />
+
+                {/* Old-film grain and a gentle vignette over the frame. */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_0_40px_rgba(0,0,0,0.14)]"
+                />
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 z-20 opacity-[0.06] mix-blend-overlay max-lg:hidden"
+                  data-grain
+                  style={{ backgroundImage: FILM_GRAIN, backgroundSize: '180px 180px' }}
+                />
               </div>
-
-              {/* Sprocket holes along both edges of the film. */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 left-[3.5%] z-10 w-[7%]"
-                style={{ backgroundImage: SPROCKET_HOLES, backgroundRepeat: 'repeat-y', backgroundSize: '100% 40px' }}
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-0 right-[3.5%] z-10 w-[7%]"
-                style={{ backgroundImage: SPROCKET_HOLES, backgroundRepeat: 'repeat-y', backgroundSize: '100% 40px' }}
-              />
-
-              {/* Projector light: top and bottom falloff, vignette, grain. */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-neutral-950 to-transparent"
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-neutral-950 to-transparent"
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_0_90px_rgba(0,0,0,0.65)]"
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 z-20 opacity-[0.14] mix-blend-overlay max-lg:hidden"
-                data-grain
-                style={{ backgroundImage: FILM_GRAIN, backgroundSize: '180px 180px' }}
-              />
             </div>
           </div>
 

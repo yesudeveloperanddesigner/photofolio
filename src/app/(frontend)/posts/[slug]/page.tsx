@@ -55,7 +55,7 @@ export default async function Post({ params: paramsPromise }: Args) {
   const { layout } = post
 
   return (
-    <article className="pt-16 pb-16">
+    <article className="pt-40 pb-16">
       <PageClient />
 
       {/* Allows redirects for valid pages too */}

@@ -2477,7 +2477,7 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
- * Change your website name, logo, contact details, SEO, home banner, and footer here.
+ * Change your website name, logo, colours, contact details, SEO, home banner, and footer here.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "settings".
@@ -2501,7 +2501,7 @@ export interface Setting {
    */
   logo?: (number | null) | Media;
   /**
-   * Optional logo used on dark backgrounds (header/footer in dark mode).
+   * Legacy alternate logo. Only used if no primary logo is uploaded.
    */
   logoDark?: (number | null) | Media;
   /**
@@ -2512,6 +2512,30 @@ export interface Setting {
    * Optional favicon override.
    */
   favicon?: (number | null) | Media;
+  appearance?: {
+    /**
+     * Choose a light colour palette for the whole site. Every preset keeps the site in light mode.
+     */
+    palette?: ('ivory' | 'paper' | 'linen' | 'sage' | 'blush' | 'mist') | null;
+    /**
+     * Leave empty to use the palette colour.
+     */
+    pageBackground?: string | null;
+    fontColor?: string | null;
+    mutedColor?: string | null;
+    accentColor?: string | null;
+    /**
+     * Leave empty to use white over hero images and the palette text colour elsewhere.
+     */
+    headerText?: string | null;
+    footerBackground?: string | null;
+    /**
+     * Leave empty to pick a readable colour automatically.
+     */
+    footerText?: string | null;
+    surfaceColor?: string | null;
+    borderColor?: string | null;
+  };
   contact?: {
     email?: string | null;
     phone?: string | null;
@@ -2664,6 +2688,20 @@ export interface SettingsSelect<T extends boolean = true> {
   logoDark?: T;
   logoText?: T;
   favicon?: T;
+  appearance?:
+    | T
+    | {
+        palette?: T;
+        pageBackground?: T;
+        fontColor?: T;
+        mutedColor?: T;
+        accentColor?: T;
+        headerText?: T;
+        footerBackground?: T;
+        footerText?: T;
+        surfaceColor?: T;
+        borderColor?: T;
+      };
   contact?:
     | T
     | {

@@ -8,9 +8,8 @@ import React from 'react'
 import { AdminBar } from '@/components/AdminBar'
 import { Footer } from '@/Footer/Component'
 import { Header } from '@/Header/Component'
-import { Providers } from '@/providers'
-import { InitTheme } from '@/providers/Theme/InitTheme'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
+import { getThemeCssVariables, resolveThemeColors } from '@/utilities/siteTheme'
 import { draftMode } from 'next/headers'
 
 import './globals.css'
@@ -27,10 +26,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       ? getMediaUrl(settings.favicon.url)
       : null
 
+  // The site is light-only. The admin-selected palette is applied as inline
+  // custom properties so the very first paint already uses the chosen colours.
+  const themeStyle = getThemeCssVariables(resolveThemeColors(settings?.appearance)) as React.CSSProperties
+
   return (
-    <html className={cn(GeistSans.variable, GeistMono.variable)} lang="en" suppressHydrationWarning>
+    <html
+      className={cn(GeistSans.variable, GeistMono.variable)}
+      lang="en"
+      style={themeStyle}
+      suppressHydrationWarning
+    >
       <head>
-        <InitTheme />
         {favicon ? (
           <link href={favicon} rel="icon" />
         ) : (
@@ -41,17 +48,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
       </head>
       <body>
-        <Providers>
-          <AdminBar
-            adminBarProps={{
-              preview: isEnabled,
-            }}
-          />
+        <AdminBar
+          adminBarProps={{
+            preview: isEnabled,
+          }}
+        />
 
+        <div className="relative flex-1">
           <Header />
           {children}
-          <Footer />
-        </Providers>
+        </div>
+        <Footer />
       </body>
     </html>
   )

@@ -8,6 +8,15 @@ const config = {
             {
               '--tw-prose-body': 'var(--text)',
               '--tw-prose-headings': 'var(--text)',
+              '--tw-prose-bold': 'var(--text)',
+              '--tw-prose-links': 'var(--primary)',
+              '--tw-prose-counters': 'var(--muted-foreground)',
+              '--tw-prose-bullets': 'var(--muted-foreground)',
+              '--tw-prose-quotes': 'var(--text)',
+              '--tw-prose-quote-borders': 'var(--border)',
+              '--tw-prose-hr': 'var(--border)',
+              '--tw-prose-th-borders': 'var(--border)',
+              '--tw-prose-td-borders': 'var(--border)',
               h1: {
                 fontWeight: 'normal',
                 marginBottom: '0.25em',

@@ -6,6 +6,7 @@ import * as migration_20261015_235856_add_uploadthing_storage from './20261015_2
 import * as migration_20261017_131759_add_film_reel_block from './20261017_131759_add_film_reel_block';
 import * as migration_20261017_132632_add_videos_collection from './20261017_132632_add_videos_collection';
 import * as migration_20261017_135833_add_practice_block from './20261017_135833_add_practice_block';
+import * as migration_20261225_115321_add_site_appearance from './20261225_115321_add_site_appearance';
 
 export const migrations = [
   {
@@ -49,5 +50,8 @@ export const migrations = [
     name: '20261017_135833_add_practice_block',
   },
   {
+    up: migration_20261225_115321_add_site_appearance.up,
+    down: migration_20261225_115321_add_site_appearance.down,
+    name: '20261225_115321_add_site_appearance'
   },
 ];

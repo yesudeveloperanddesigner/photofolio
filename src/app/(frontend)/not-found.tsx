@@ -8,7 +8,7 @@ export default async function NotFound() {
   const settings = await getCachedGlobal('settings', 1)()
 
   return (
-    <div className="container py-28">
+    <div className="container pt-40 pb-28">
       <div className="prose max-w-none">
         <h1 style={{ marginBottom: 0 }}>404</h1>
         <p className="mb-4">

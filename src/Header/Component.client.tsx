@@ -1,12 +1,12 @@
 'use client'
-import { useHeaderTheme } from '@/providers/HeaderTheme'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 
 import type { Header, Setting } from '@/payload-types'
 
 import { Logo } from '@/components/Logo/Logo'
+import { cn } from '@/utilities/ui'
 import { HeaderNav } from './Nav'
 
 interface HeaderClientProps {
@@ -15,31 +15,35 @@ interface HeaderClientProps {
 }
 
 export const HeaderClient: React.FC<HeaderClientProps> = ({ data, settings }) => {
-  /* Storing the value in a useState to avoid hydration errors */
-  const [theme, setTheme] = useState<string | null>(null)
-  const { headerTheme, setHeaderTheme } = useHeaderTheme()
   const pathname = usePathname()
+  const banner = settings?.homeBanner
 
-  useEffect(() => {
-    setHeaderTheme(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname])
+  const hasHomeBanner = Boolean(
+    banner?.image || banner?.title || banner?.subtitle || banner?.eyebrow || banner?.location,
+  )
+  const isHome = pathname === '/'
+  const isPostDetail = pathname ? /^\/posts\/[^/]+$/.test(pathname) : false
+  const isOverHero = (isHome && hasHomeBanner) || isPostDetail
 
-  useEffect(() => {
-    if (headerTheme && headerTheme !== theme) setTheme(headerTheme)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headerTheme])
+  // An explicit "Navbar text" colour in Site Settings wins everywhere.
+  // Otherwise use white over hero photography and the palette's text colour
+  // on regular pages, where the floating header sits on the page background.
+  const hasCustomHeaderText = Boolean(settings?.appearance?.headerText)
+  const toneClass = hasCustomHeaderText
+    ? 'text-header-foreground'
+    : isOverHero
+      ? 'text-white [text-shadow:0_1px_18px_rgba(0,0,0,0.35)]'
+      : 'text-header-foreground'
 
   return (
-    <header className="container relative z-20" {...(theme ? { 'data-theme': theme } : {})}>
-      <div className="flex items-center justify-between py-8">
-        <Link aria-label={settings?.siteName || 'Home'} href="/">
+    <header className={cn('absolute inset-x-0 top-0 z-40 bg-transparent', toneClass)}>
+      <div className="container flex items-center justify-between py-8">
+        <Link aria-label={settings?.siteName || 'Home'} className="text-current" href="/">
           <Logo
             loading="eager"
             priority="high"
             siteName={settings?.siteName}
             logo={settings?.logo}
-            logoDark={settings?.logoDark}
             logoText={settings?.logoText}
             className="h-8"
           />
